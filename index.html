@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ru" data-style="neo" data-palette="ice" data-theme="light" data-font="soft">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>АльфаБрокер × МОСТ — Стратегическая архитектура 2027 (15 схем)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Ultra-Clean Minimal Sticky Top Bar (monochrome linear icons only; all appearance & diagram settings live inside Настройки) -->
+  <header class="topbar">
+    <div class="topbar-group">
+      <button class="btn sm icon" id="btnDrawerList" title="Быстрый список всех схем">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </button>
+      <button class="btn sm" id="btnOverview">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        Схемы (<span id="topVisibleCount">15</span>)
+      </button>
+      <button class="btn sm" id="btnBuilder" title="Собрать новую схему маршрута из 5 блоков">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="6" rx="1.5"/><rect x="15" y="4" width="6" height="6" rx="1.5"/><rect x="9" y="14" width="6" height="6" rx="1.5"/><path d="M9 7h6"/><path d="M12 7v7"/></svg>
+        Конструктор
+      </button>
+      <button class="btn sm" id="btnQuestions" title="Опросный лист Paygine (62 вопроса) и любой схемы">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Вопросы
+      </button>
+      <button class="btn sm internal-only" id="btnRevisions" title="Центр комментариев, доработок и генератор ТЗ">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Доработки <span class="count-pill hidden" id="topRevCount">0</span>
+      </button>
+      <button class="btn sm" id="btnCompare" title="Сравнение схем по ставке, срокам и рискам">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Сравнение
+      </button>
+      <span class="badge amber hidden" id="topHiddenBadge" style="cursor:pointer;" title="Открыть скрытые схемы">
+        Скрытые: <strong id="topHiddenCount" class="mono">0</strong>
+      </span>
+    </div>
+
+    <div class="scheme-stepper" id="topStepper">
+      <button class="btn icon sm" id="btnPrevScheme" title="Предыдущая схема (←)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <span class="stepper-title" id="stepperTitle">S01 · Мир Привилегий × Sendy</span>
+      <span class="stepper-pos" id="stepperPos">1 / 15</span>
+      <button class="btn icon sm" id="btnNextScheme" title="Следующая схема (→)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+
+    <div class="topbar-group">
+      <button class="btn sm" id="btnSettings" title="Стиль, 5 палитр, шрифт, тема, МОСТ, слои и статусы">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        Настройки
+      </button>
+      <button class="btn sm internal-only" id="btnComments" title="Комментарии и задачи">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span class="count-pill" id="topCommentCount">0</span>
+      </button>
+      <button class="btn sm" id="btnDemoMode" title="Скрыть внутренние комментарии, статусы и маржу для показа партнёру">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Демо
+      </button>
+      <button class="btn sm primary" id="btnOnePage">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        One-Page
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="main-wrap">
+    <div id="viewSingle"></div>
+    <div id="viewOverview" class="hidden"></div>
+    <div id="viewBuilder" class="hidden"></div>
+    <div id="viewQuestions" class="hidden"></div>
+    <div id="viewRevisions" class="hidden"></div>
+    <div id="viewCompare" class="hidden"></div>
+  </main>
+
+  <!-- Backdrop -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- Left Drawer: Quick Scheme Navigator + Export/Import -->
+  <aside class="drawer left" id="listDrawer">
+    <div class="drawer-head">
+      <div>
+        <strong style="font-size:14.5px; color:var(--heading);">Реестр схем 2027 (15)</strong>
+        <div style="font-size:12px; color:var(--text-muted);">Кликните для открытия на весь экран</div>
+      </div>
+      <button class="btn sm icon" id="closeListDrawer" title="Закрыть">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <input type="text" id="drawerSearch" class="search-input" style="width:100%; min-width:0; margin-bottom:12px;" placeholder="Поиск по банку, юрисдикции, коду..." />
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
+        <label style="font-size:12.5px; color:var(--text-muted); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="checkbox" id="drawerShowHidden" /> Скрытые (<span id="drawerHiddenCount">0</span>)
+        </label>
+        <div style="display:flex; gap:6px;">
+          <button class="btn sm" id="btnExportState" title="Сохранить все правки в JSON">Экспорт</button>
+          <button class="btn sm" id="btnImportState" title="Загрузить JSON">Импорт</button>
+          <input type="file" id="importFileInput" accept=".json" class="hidden" />
+        </div>
+      </div>
+      <div id="drawerSchemeList"></div>
+    </div>
+  </aside>
+
+  <!-- Right Drawer 1: Unified Settings (Appearance + Diagram Controls + Statuses) -->
+  <aside class="drawer" id="settingsDrawer">
+    <div class="drawer-head">
+      <div>
+        <strong style="font-size:14.5px; color:var(--heading);">Настройки</strong>
+        <div id="settingsDrawerSub" style="font-size:12px; color:var(--text-muted);">Оформление и параметры схемы</div>
+      </div>
+      <button class="btn sm icon" id="closeSettingsDrawer" title="Закрыть">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="settingsDrawerBody"></div>
+  </aside>
+
+  <!-- Right Drawer 2: On-Demand Node Inspector -->
+  <aside class="drawer" id="nodeDrawer">
+    <div class="drawer-head">
+      <div>
+        <strong id="nodeDrawerTitle" style="font-size:14.5px; color:var(--heading);">Участник маршрута</strong>
+        <div id="nodeDrawerSub" style="font-size:12px; color:var(--text-muted);">Детальная карточка узла</div>
+      </div>
+      <button class="btn sm icon" id="closeNodeDrawer" title="Закрыть">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="nodeDrawerBody"></div>
+  </aside>
+
+  <!-- Right Drawer 3: Comments & Tasks -->
+  <aside class="drawer" id="commentsDrawer">
+    <div class="drawer-head">
+      <div>
+        <strong style="font-size:14.5px; color:var(--heading);">Комментарии и доработки</strong>
+        <div id="commentsDrawerSub" style="font-size:12px; color:var(--text-muted);">S01 · Мир Привилегий × Sendy</div>
+      </div>
+      <button class="btn sm icon" id="closeCommentsDrawer" title="Закрыть">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <form id="commentForm" class="field-stack">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <select id="cType">
+            <option value="Комментарий">Комментарий</option>
+            <option value="Замечание">Замечание</option>
+            <option value="Вопрос">Вопрос</option>
+            <option value="Поручение">Поручение</option>
+            <option value="Доработка">Задача на доработку</option>
+            <option value="Итог переговоров">Результат переговоров</option>
+            <option value="Решение">Принятое решение</option>
+            <option value="Новая идея">Новая идея</option>
+          </select>
+          <select id="cPriority">
+            <option value="Средний">Приоритет: Средний</option>
+            <option value="Высокий">Приоритет: Высокий</option>
+            <option value="Низкий">Приоритет: Низкий</option>
+          </select>
+        </div>
+        <select id="cTargetNode"></select>
+        <textarea id="cText" rows="3" placeholder="Например: Уточнить у банка лимит на физлицо или пересчитать при ставке 0,4%..." required></textarea>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <input type="text" id="cOwner" placeholder="Ответственный (опц.)" />
+          <input type="date" id="cDue" />
+        </div>
+        <button type="submit" class="btn primary" style="justify-content:center;">Сохранить комментарий</button>
+      </form>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:12.5px;">
+        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--text-muted);">
+          <input type="checkbox" id="filterOpenComments" /> Только открытые
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--text-muted);">
+          <input type="checkbox" id="showHiddenComments" /> Показать скрытые
+        </label>
+      </div>
+      <div id="commentsList"></div>
+    </div>
+  </aside>
+
+  <!-- Modal: Temporary Hide Scheme -->
+  <div class="modal-overlay" id="hideModal">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <strong style="font-size:15px; color:var(--heading);">Временно скрыть схему</strong>
+        <button class="btn sm icon" id="closeHideModal" title="Закрыть">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p id="hideModalSub" style="margin:0 0 14px; font-size:13px; color:var(--text-muted);"></p>
+      <div class="field-stack" style="border-bottom:none; padding-bottom:0; margin-bottom:16px;">
+        <select id="hideDuration">
+          <option value="session">До конца текущего обсуждения</option>
+          <option value="tomorrow">До завтра (+24 часа)</option>
+          <option value="week">На неделю (+7 дней)</option>
+          <option value="date">До указанной даты</option>
+          <option value="manual">До ручного восстановления</option>
+        </select>
+        <input type="date" id="hideUntilDate" class="hidden" />
+        <input type="text" id="hideReason" placeholder="Причина или заметка (необязательно)" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" id="cancelHideBtn">Отмена</button>
+        <button class="btn amber" id="confirmHideBtn">Скрыть временно</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: One-Page Preview -->
+  <div class="modal-overlay" id="onePageModal">
+    <div class="modal-box wide">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin-bottom:12px;">
+        <strong style="font-size:13.5px; color:var(--heading);">Предпросмотр One-Page (1 стр. A4 · без внутренних заметок)</strong>
+        <div style="display:flex; gap:8px;">
+          <button class="btn primary sm" id="btnPrintNow">Печать / PDF</button>
+          <button class="btn sm" id="closeOnePageModal">Закрыть</button>
+        </div>
+      </div>
+      <div id="onePageHost"></div>
+    </div>
+  </div>
+
+  <!-- Modal: TZ / Partner Agenda Text Preview -->
+  <div class="modal-overlay" id="textExportModal">
+    <div class="modal-box" style="width:min(760px, 100%);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+        <strong id="textExportTitle" style="font-size:15px; color:var(--heading);">Сформированный документ</strong>
+        <button class="btn sm icon" id="closeTextExportModal" title="Закрыть">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <textarea id="textExportArea" rows="16" style="width:100%; padding:12px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-family:var(--font-mono); font-size:12.5px; line-height:1.5; outline:none; margin-bottom:12px;"></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn sm" id="btnDownloadExportTxt">Скачать .txt</button>
+        <button class="btn primary sm" id="btnCopyExportTxt">Скопировать текст</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Mount -->
+  <div id="printRoot"></div>
+
+  <script src="./schemes-data.js"></script>
+  <script src="./modules-stage2.js"></script>
+  <script src="./modules-stage2b.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
