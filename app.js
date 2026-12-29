@@ -68,7 +68,9 @@
     { id: 'ceramic', name: 'Керамика + Нефрит', dots: ['#e9e6e0', '#447366', '#bd7656'] },
     { id: 'lavender', name: 'Лаванда + Шалфей', dots: ['#ebe8f1', '#4b7d6e', '#6d5f99'] },
     { id: 'quartz', name: 'Розовый Кварц + Олива', dots: ['#efe9ea', '#5d754c', '#875465'] },
-    { id: 'mono', name: 'Монохром + 1 акцент (Медь)', dots: ['#eaeae8', '#454542', '#b86544'] }
+    { id: 'mono', name: 'Монохром + 1 акцент (Медь)', dots: ['#eaeae8', '#454542', '#b86544'] },
+    { id: 'cobalt', name: 'Яркий Кобальт + Изумруд', dots: ['#2563eb', '#00a878', '#f97316'] },
+    { id: 'sunset', name: 'Яркий Коралл + Бирюза', dots: ['#e11d48', '#0d9488', '#ea580c'] }
   ];
 
   const DESIGN_FONTS = [
@@ -83,7 +85,9 @@
     ceramic:  { light: { dk: '#ccc7be', lt: '#ffffff' }, dark: { dk: '#131514', lt: '#2b302d' } },
     lavender: { light: { dk: '#cec8da', lt: '#ffffff' }, dark: { dk: '#121017', lt: '#2b2836' } },
     quartz:   { light: { dk: '#d4c9cb', lt: '#ffffff' }, dark: { dk: '#161214', lt: '#322b2e' } },
-    mono:     { light: { dk: '#ccccca', lt: '#ffffff' }, dark: { dk: '#121213', lt: '#2b2b2d' } }
+    mono:     { light: { dk: '#ccccca', lt: '#ffffff' }, dark: { dk: '#121213', lt: '#2b2b2d' } },
+    cobalt:   { light: { dk: '#c0cfea', lt: '#ffffff' }, dark: { dk: '#070b16', lt: '#1f2e4d' } },
+    sunset:   { light: { dk: '#d9c0c7', lt: '#ffffff' }, dark: { dk: '#0c070e', lt: '#33223a' } }
   };
 
   // ---------- Default Implementation Timelines (S01..S15) ----------
@@ -141,7 +145,11 @@
       questionAnswers: {},   // contextId -> { qid: { answer, comment, owner, date, source, status, revisit, hidden } }
       customQuestions: {},   // contextId -> [ { qid, cat, text } ]
       questionFull62: {},    // contextId -> boolean
-      compareIds: ['s01', 's02', 's03', 's06']
+      compareIds: ['s01', 's02', 's03', 's06'],
+      schemePrefs: {},       // schemeId -> { variantIdx, direction, mostMode }
+      layers: { money: true, api: true, fee: true, contract: true },
+      qCtx: 'paygine',
+      builderState: null
     };
   }
 
@@ -182,13 +190,14 @@
     if (changed) saveStore();
   }
 
-  // Runtime transient UI state
+  // Runtime transient UI state (hydrated from persistent store)
+  const initPref = (store.schemePrefs && store.schemePrefs[store.activeSchemeId]) || {};
   const ui = {
-    variantIdx: 0,
-    direction: 'in',
-    mostMode: 'without',
+    variantIdx: Number(initPref.variantIdx) || 0,
+    direction: initPref.direction || 'in',
+    mostMode: initPref.mostMode || 'without',
     selectedNode: 'partner',
-    layers: { money: true, api: true, fee: true, contract: true },
+    layers: Object.assign({ money: true, api: true, fee: true, contract: true }, store.layers || {}),
     simExpanded: false,
     simScenario: 'ok',
     simStep: 0,
@@ -199,7 +208,7 @@
     briefCopied: false,
     aiLens: 'arch',
     aiChat: {}, // schemeId -> [ { role: 'user'|'bot', text } ]
-    builder: {
+    builder: Object.assign({
       railInId: 'sbp',
       rfPartnerId: 'tkb',
       mostId: 'none',
@@ -211,8 +220,8 @@
       dailyVolMln: 200,
       weeksOverride: '',
       customFees: null
-    },
-    qCtx: 'paygine',
+    }, store.builderState || {}),
+    qCtx: store.qCtx || 'paygine',
     qCat: 'all',
     qStatus: 'all',
     qSearch: '',
@@ -225,6 +234,22 @@
     revSelected: {},
     exportFileName: 'export.txt'
   };
+
+  function persistSchemePref() {
+    if (!store.schemePrefs) store.schemePrefs = {};
+    store.schemePrefs[store.activeSchemeId] = {
+      variantIdx: ui.variantIdx,
+      direction: ui.direction,
+      mostMode: ui.mostMode
+    };
+    store.layers = Object.assign({}, ui.layers);
+    saveStore();
+  }
+
+  function persistBuilderState() {
+    store.builderState = JSON.parse(JSON.stringify(ui.builder));
+    saveStore();
+  }
 
   // ---------- Formatters ----------
   const fmt = (n, d = 0) => Number(n || 0).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -805,6 +830,9 @@
           <button class="btn sm icon internal-only ${eff.fav ? 'amber' : ''}" id="btnFavCurrent" title="В избранное">
             ${ico('star', 14)}
           </button>
+          <button class="btn sm ${(store.compareIds || []).includes(scheme.id) ? 'active-toggle' : ''}" id="btnCmpCurrent" title="Запомнить схему для сравнения">
+            ${(store.compareIds || []).includes(scheme.id) ? 'В сравнении' : '+ В сравнение'}
+          </button>
         </div>
       </div>
 
@@ -1174,6 +1202,18 @@
     const btnFav = document.getElementById('btnFavCurrent');
     if (btnFav) btnFav.addEventListener('click', () => { ov.fav = !ov.fav; saveStore(); renderAll(); });
 
+    const btnCmp = document.getElementById('btnCmpCurrent');
+    if (btnCmp) btnCmp.addEventListener('click', () => {
+      if (!Array.isArray(store.compareIds)) store.compareIds = [];
+      if (store.compareIds.includes(scheme.id)) {
+        store.compareIds = store.compareIds.filter(x => x !== scheme.id);
+      } else {
+        if (store.compareIds.length >= 6) store.compareIds.shift();
+        store.compareIds.push(scheme.id);
+      }
+      saveStore(); renderSingleView();
+    });
+
     const btnOpenQ = document.getElementById('btnOpenSchemeQuestions');
     if (btnOpenQ) btnOpenQ.addEventListener('click', () => {
       ui.qCtx = scheme.id;
@@ -1207,6 +1247,7 @@
 
     document.querySelectorAll('#variantSwitcher .seg-btn').forEach(b => b.addEventListener('click', () => {
       ui.variantIdx = Number(b.dataset.v);
+      persistSchemePref();
       renderSingleView();
     }));
 
@@ -1392,7 +1433,7 @@
       </div>
 
       <div class="drawer-section">
-        <div class="drawer-label">Цветовая схема (5 палитр)</div>
+        <div class="drawer-label">Цветовая схема (7 палитр)</div>
         <div class="pal-grid" id="setPalette">
           ${DESIGN_PALETTES.map(p => `
             <button class="pal-opt ${store.palette === p.id ? 'active' : ''}" data-pal="${p.id}">
@@ -1501,13 +1542,13 @@
     // Bind Diagram & Status Controls
     const ov = getOv(scheme.id);
     body.querySelectorAll('#setDir [data-dir]').forEach(b => b.addEventListener('click', () => {
-      ui.direction = b.dataset.dir; renderSettingsDrawer(); renderSingleView();
+      ui.direction = b.dataset.dir; persistSchemePref(); renderSettingsDrawer(); renderSingleView();
     }));
     body.querySelectorAll('#setMost [data-most]').forEach(b => b.addEventListener('click', () => {
-      ui.mostMode = b.dataset.most; renderSettingsDrawer(); renderSingleView();
+      ui.mostMode = b.dataset.most; persistSchemePref(); renderSettingsDrawer(); renderSingleView();
     }));
     body.querySelectorAll('#setLayers [data-layer]').forEach(b => b.addEventListener('click', () => {
-      ui.layers[b.dataset.layer] = !ui.layers[b.dataset.layer]; renderSettingsDrawer(); renderSingleView();
+      ui.layers[b.dataset.layer] = !ui.layers[b.dataset.layer]; persistSchemePref(); renderSettingsDrawer(); renderSingleView();
     }));
     const sR = document.getElementById('setReadiness');
     const sA = document.getElementById('setActual');
@@ -1894,7 +1935,11 @@
   function selectScheme(id, switchToSingle) {
     store.activeSchemeId = id;
     if (switchToSingle) store.viewMode = 'single';
-    ui.variantIdx = 0; ui.direction = 'in'; ui.simStep = 0; ui.simScenario = 'ok'; ui.selectedNode = 'partner';
+    const pref = (store.schemePrefs && store.schemePrefs[id]) || {};
+    ui.variantIdx = Number(pref.variantIdx) || 0;
+    ui.direction = pref.direction || 'in';
+    ui.mostMode = pref.mostMode || 'without';
+    ui.simStep = 0; ui.simScenario = 'ok'; ui.selectedNode = 'partner';
     saveStore(); renderAll();
   }
   function stepScheme(delta) {
@@ -2151,26 +2196,28 @@
     // Bind Builder Events
     el.querySelectorAll('[data-slot]').forEach(btn => btn.addEventListener('click', () => {
       b[btn.dataset.slot] = btn.dataset.val;
-      b.customFees = null; // recompute clean defaults for new slot combo
+      b.customFees = null;
       b.weeksOverride = '';
+      persistBuilderState();
       renderBuilderView();
     }));
 
     const titleInp = document.getElementById('bldTitle');
-    if (titleInp) titleInp.addEventListener('input', () => { b.title = titleInp.value; });
+    if (titleInp) titleInp.addEventListener('input', () => { b.title = titleInp.value; persistBuilderState(); });
     const volInp = document.getElementById('bldVol');
-    if (volInp) volInp.addEventListener('change', () => { b.dailyVolMln = Math.max(1, parseFloat(volInp.value) || 200); renderBuilderView(); });
+    if (volInp) volInp.addEventListener('change', () => { b.dailyVolMln = Math.max(1, parseFloat(volInp.value) || 200); persistBuilderState(); renderBuilderView(); });
     const wkInp = document.getElementById('bldWeeks');
-    if (wkInp) wkInp.addEventListener('change', () => { b.weeksOverride = wkInp.value; renderBuilderView(); });
+    if (wkInp) wkInp.addEventListener('change', () => { b.weeksOverride = wkInp.value; persistBuilderState(); renderBuilderView(); });
     const cRf = document.getElementById('bldCustomRf');
-    if (cRf) cRf.addEventListener('change', () => { b.customRfName = cRf.value; b.customFees = null; renderBuilderView(); });
+    if (cRf) cRf.addEventListener('change', () => { b.customRfName = cRf.value; b.customFees = null; persistBuilderState(); renderBuilderView(); });
     const cFg = document.getElementById('bldCustomFg');
-    if (cFg) cFg.addEventListener('change', () => { b.customFgName = cFg.value; b.customFees = null; renderBuilderView(); });
+    if (cFg) cFg.addEventListener('change', () => { b.customFgName = cFg.value; b.customFees = null; persistBuilderState(); renderBuilderView(); });
 
     const addFeeBtn = document.getElementById('btnBldAddFee');
     if (addFeeBtn) addFeeBtn.addEventListener('click', () => {
       if (!Array.isArray(b.customFees)) b.customFees = buildBuilderFees(sel, customNames);
       b.customFees.push({ id: 'bf_' + Date.now(), name: 'Доп. комиссия', role: 'cost', type: 'pct', value: 0.05, status: 'Гипотеза', enabled: true });
+      persistBuilderState();
       renderBuilderView();
     });
 
@@ -2184,18 +2231,21 @@
         if (prop === 'enabled') item.enabled = ctrl.checked;
         else if (prop === 'value') item.value = Math.max(0, parseFloat(ctrl.value) || 0);
         else item[prop] = ctrl.value;
+        persistBuilderState();
         renderBuilderView();
       }));
       const del = row.querySelector('[data-bfdel]');
       if (del) del.addEventListener('click', () => {
         if (!Array.isArray(b.customFees)) b.customFees = buildBuilderFees(sel, customNames);
         b.customFees.splice(idx, 1);
+        persistBuilderState();
         renderBuilderView();
       });
     });
 
     document.getElementById('btnResetBuilder').addEventListener('click', () => {
       ui.builder = { railInId: 'sbp', rfPartnerId: 'tkb', mostId: 'none', targetBankId: 'esb', destAccountId: 'self_rub', customRfName: '', customFgName: '', title: '', dailyVolMln: 200, weeksOverride: '', customFees: null };
+      persistBuilderState();
       renderBuilderView();
     });
 
@@ -2403,7 +2453,7 @@
 
     // Bind Questions View Events
     document.getElementById('qContextSelect').addEventListener('change', (e) => {
-      ui.qCtx = e.target.value; ui.qCat = 'all'; ui.qOpenIds = {}; renderQuestionsView();
+      ui.qCtx = e.target.value; store.qCtx = ui.qCtx; saveStore(); ui.qCat = 'all'; ui.qOpenIds = {}; renderQuestionsView();
     });
     const fullCb = document.getElementById('qToggleFull62');
     if (fullCb) fullCb.addEventListener('change', (e) => {
