@@ -64,13 +64,20 @@
   ];
 
   const DESIGN_PALETTES = [
-    { id: 'ice', name: 'Голубой Лёд + Песок', dots: ['#e5ecf1', '#3c6a88', '#b57d4c'] },
-    { id: 'ceramic', name: 'Керамика + Нефрит', dots: ['#e9e6e0', '#447366', '#bd7656'] },
-    { id: 'lavender', name: 'Лаванда + Шалфей', dots: ['#ebe8f1', '#4b7d6e', '#6d5f99'] },
-    { id: 'quartz', name: 'Розовый Кварц + Олива', dots: ['#efe9ea', '#5d754c', '#875465'] },
-    { id: 'mono', name: 'Монохром + 1 акцент (Медь)', dots: ['#eaeae8', '#454542', '#b86544'] },
-    { id: 'cobalt', name: 'Яркий Кобальт + Изумруд', dots: ['#2563eb', '#00a878', '#f97316'] },
-    { id: 'sunset', name: 'Яркий Коралл + Бирюза', dots: ['#e11d48', '#0d9488', '#ea580c'] }
+    // Серия «Керамика + Нефрит» (5 схем: 3 пастельные включая Шоколад + 2 яркие)
+    { id: 'ceramic',            grp: 'Керамика + Нефрит (5 схем)', name: 'Керамика + Нефрит · Классика (пастель)',   dots: ['#e9e6e0', '#447366', '#bd7656'] },
+    { id: 'ceramic_choco',      grp: 'Керамика + Нефрит (5 схем)', name: 'Керамика · Шоколад и Капучино (пастель)',  dots: ['#ede6de', '#6b4c3b', '#b37646'] },
+    { id: 'ceramic_sage',       grp: 'Керамика + Нефрит (5 схем)', name: 'Керамика · Эвкалипт и Лён (пастель)',      dots: ['#e6ebe7', '#3f7363', '#8d7b56'] },
+    { id: 'ceramic_emerald',    grp: 'Керамика + Нефрит (5 схем)', name: 'Керамика · Яркий Изумруд + Янтарь',        dots: ['#eae7e0', '#00996d', '#ea6f14'] },
+    { id: 'ceramic_terracotta', grp: 'Керамика + Нефрит (5 схем)', name: 'Керамика · Яркий Нефрит + Коралл',         dots: ['#ede8e3', '#0f766e', '#e0483e'] },
+    // Другие спокойные и монохром
+    { id: 'ice',                grp: 'Другие пастельные и монохром', name: 'Голубой Лёд + Песок',                    dots: ['#e5ecf1', '#3c6a88', '#b57d4c'] },
+    { id: 'lavender',           grp: 'Другие пастельные и монохром', name: 'Лаванда + Шалфей',                       dots: ['#ebe8f1', '#4b7d6e', '#6d5f99'] },
+    { id: 'quartz',             grp: 'Другие пастельные и монохром', name: 'Розовый Кварц + Олива',                  dots: ['#efe9ea', '#5d754c', '#875465'] },
+    { id: 'mono',               grp: 'Другие пастельные и монохром', name: 'Монохром + 1 акцент (Медь)',             dots: ['#eaeae8', '#454542', '#b86544'] },
+    // Другие яркие
+    { id: 'cobalt',             grp: 'Другие яркие',                 name: 'Яркий Кобальт + Изумруд',                dots: ['#2563eb', '#00a878', '#f97316'] },
+    { id: 'sunset',             grp: 'Другие яркие',                 name: 'Яркий Коралл + Бирюза',                  dots: ['#e11d48', '#0d9488', '#ea580c'] }
   ];
 
   const DESIGN_FONTS = [
@@ -81,13 +88,17 @@
 
   // Exact SVG shadow hexes per palette & mode (SVG feDropShadow needs concrete colors)
   const SVG_SHADOWS = {
-    ice:      { light: { dk: '#c5d0da', lt: '#ffffff' }, dark: { dk: '#11151a', lt: '#273038' } },
-    ceramic:  { light: { dk: '#ccc7be', lt: '#ffffff' }, dark: { dk: '#131514', lt: '#2b302d' } },
-    lavender: { light: { dk: '#cec8da', lt: '#ffffff' }, dark: { dk: '#121017', lt: '#2b2836' } },
-    quartz:   { light: { dk: '#d4c9cb', lt: '#ffffff' }, dark: { dk: '#161214', lt: '#322b2e' } },
-    mono:     { light: { dk: '#ccccca', lt: '#ffffff' }, dark: { dk: '#121213', lt: '#2b2b2d' } },
-    cobalt:   { light: { dk: '#c0cfea', lt: '#ffffff' }, dark: { dk: '#070b16', lt: '#1f2e4d' } },
-    sunset:   { light: { dk: '#d9c0c7', lt: '#ffffff' }, dark: { dk: '#0c070e', lt: '#33223a' } }
+    ceramic:            { light: { dk: '#ccc7be', lt: '#ffffff' }, dark: { dk: '#131514', lt: '#2b302d' } },
+    ceramic_choco:      { light: { dk: '#cfc3b6', lt: '#ffffff' }, dark: { dk: '#130f0d', lt: '#2f2622' } },
+    ceramic_sage:       { light: { dk: '#c5cfc7', lt: '#ffffff' }, dark: { dk: '#0f1412', lt: '#26312c' } },
+    ceramic_emerald:    { light: { dk: '#cbc5b9', lt: '#ffffff' }, dark: { dk: '#101412', lt: '#29332e' } },
+    ceramic_terracotta: { light: { dk: '#cfc6bc', lt: '#ffffff' }, dark: { dk: '#111314', lt: '#2c3034' } },
+    ice:                { light: { dk: '#c5d0da', lt: '#ffffff' }, dark: { dk: '#11151a', lt: '#273038' } },
+    lavender:           { light: { dk: '#cec8da', lt: '#ffffff' }, dark: { dk: '#121017', lt: '#2b2836' } },
+    quartz:             { light: { dk: '#d4c9cb', lt: '#ffffff' }, dark: { dk: '#161214', lt: '#322b2e' } },
+    mono:               { light: { dk: '#ccccca', lt: '#ffffff' }, dark: { dk: '#121213', lt: '#2b2b2d' } },
+    cobalt:             { light: { dk: '#c0cfea', lt: '#ffffff' }, dark: { dk: '#070b16', lt: '#1f2e4d' } },
+    sunset:             { light: { dk: '#d9c0c7', lt: '#ffffff' }, dark: { dk: '#0c070e', lt: '#33223a' } }
   };
 
   // ---------- Default Implementation Timelines (S01..S15) ----------
@@ -129,7 +140,7 @@
   function defaultStore() {
     return {
       style: 'neo',        // 'neo' | 'satin' | 'bento'
-      palette: 'ice',      // 'ice' | 'ceramic' | 'lavender' | 'quartz' | 'mono'
+      palette: 'ceramic',  // Default: Керамика + Нефрит
       theme: 'light',      // 'light' | 'dark'
       font: 'soft',        // 'soft' | 'bank' | 'editorial'
       demoMode: false,
@@ -232,7 +243,8 @@
     revType: 'all',
     revSearch: '',
     revSelected: {},
-    exportFileName: 'export.txt'
+    exportFileName: 'export.txt',
+    palMenuOpen: false
   };
 
   function persistSchemePref() {
@@ -1433,15 +1445,33 @@
       </div>
 
       <div class="drawer-section">
-        <div class="drawer-label">Цветовая схема (7 палитр)</div>
-        <div class="pal-grid" id="setPalette">
-          ${DESIGN_PALETTES.map(p => `
-            <button class="pal-opt ${store.palette === p.id ? 'active' : ''}" data-pal="${p.id}">
-              <span>${esc(p.name)}</span>
-              <span class="pal-dots">${p.dots.map(c => `<i style="background:${c};"></i>`).join('')}</span>
-            </button>
-          `).join('')}
-        </div>
+        <div class="drawer-label">Цветовая схема (11 палитр · выпадающий список)</div>
+        ${(() => {
+          const curP = DESIGN_PALETTES.find(p => p.id === store.palette) || DESIGN_PALETTES[0];
+          const grpOrder = [...new Set(DESIGN_PALETTES.map(p => p.grp))];
+          return `
+            <div class="pal-dropdown">
+              <button type="button" class="pal-trigger" id="btnPalTrigger">
+                <span style="display:flex; align-items:center; gap:9px; min-width:0;">
+                  <span class="pal-dots">${curP.dots.map(c => `<i style="background:${c};"></i>`).join('')}</span>
+                  <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(curP.name)}</span>
+                </span>
+                <span style="font-size:11px; color:var(--text-soft);">${ui.palMenuOpen ? '▲' : '▼'}</span>
+              </button>
+              <div class="pal-menu ${ui.palMenuOpen ? '' : 'hidden'}" id="setPalette">
+                ${grpOrder.map(g => `
+                  <div class="pal-group-title">${esc(g)}</div>
+                  ${DESIGN_PALETTES.filter(p => p.grp === g).map(p => `
+                    <button type="button" class="pal-opt ${store.palette === p.id ? 'active' : ''}" data-pal="${p.id}">
+                      <span>${esc(p.name)}</span>
+                      <span class="pal-dots">${p.dots.map(c => `<i style="background:${c};"></i>`).join('')}</span>
+                    </button>
+                  `).join('')}
+                `).join('')}
+              </div>
+            </div>
+          `;
+        })()}
       </div>
 
       <div class="drawer-section">
@@ -1529,8 +1559,12 @@
     body.querySelectorAll('#setStyle [data-style]').forEach(b => b.addEventListener('click', () => {
       store.style = b.dataset.style; saveStore(); renderAll(); renderSettingsDrawer();
     }));
+    const palTrig = document.getElementById('btnPalTrigger');
+    if (palTrig) palTrig.addEventListener('click', () => {
+      ui.palMenuOpen = !ui.palMenuOpen; renderSettingsDrawer();
+    });
     body.querySelectorAll('#setPalette [data-pal]').forEach(b => b.addEventListener('click', () => {
-      store.palette = b.dataset.pal; saveStore(); renderAll(); renderSettingsDrawer();
+      store.palette = b.dataset.pal; ui.palMenuOpen = false; saveStore(); renderAll(); renderSettingsDrawer();
     }));
     body.querySelectorAll('#setTheme [data-th]').forEach(b => b.addEventListener('click', () => {
       store.theme = b.dataset.th; saveStore(); renderAll(); renderSettingsDrawer();
