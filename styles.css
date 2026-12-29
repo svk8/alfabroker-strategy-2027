@@ -201,6 +201,70 @@
   --rose: #e09677; --rose-soft: rgba(224, 150, 119, 0.15); --rose-border: rgba(224, 150, 119, 0.38);
 }
 
+/* 6. VIBRANT 1: ELECTRIC COBALT + EMERALD PULSE (Яркий Кобальт + Изумруд) */
+[data-palette="cobalt"][data-theme="light"] {
+  --bg: #e7eefb; --surface: #f1f5fe; --surface-subtle: #dfe8fa; --surface-hover: #d7e2f8;
+  --surface-grad: linear-gradient(180deg, #ffffff 0%, #edf3fe 100%);
+  --node-bg: #eef3fd; --zone-bg: #dce6f9; --tray-bg: #dfe8fa;
+  --sh-dark: #c0cfea; --sh-light: #ffffff; --sh-drop: rgba(29, 78, 216, 0.10);
+  --bezel: rgba(168, 194, 245, 0.48); --gloss: rgba(255, 255, 255, 0.94);
+  --border: rgba(37, 99, 235, 0.22); --border-strong: rgba(37, 99, 235, 0.42);
+  --text: #14213d; --heading: #1d4ed8; --desc-color: #465b82; --text-muted: #465b82; --text-soft: #63789e;
+  --primary: #2563eb; --primary-fg: #ffffff; --primary-soft: rgba(37, 99, 235, 0.13); --primary-border: rgba(37, 99, 235, 0.38);
+  --emerald: #00a878; --emerald-soft: rgba(0, 168, 120, 0.14); --emerald-border: rgba(0, 168, 120, 0.38);
+  --api-color: #2563eb;
+  --amber: #f97316; --amber-soft: rgba(249, 115, 22, 0.14); --amber-border: rgba(249, 115, 22, 0.40);
+  --violet: #7c3aed; --violet-soft: rgba(124, 58, 237, 0.13); --violet-border: rgba(124, 58, 237, 0.36);
+  --rose: #e11d48; --rose-soft: rgba(225, 29, 72, 0.13); --rose-border: rgba(225, 29, 72, 0.38);
+}
+[data-palette="cobalt"][data-theme="dark"] {
+  --bg: #0f172a; --surface: #162038; --surface-subtle: #0c1322; --surface-hover: #1d2a47;
+  --surface-grad: linear-gradient(180deg, #1b2845 0%, #121b30 100%);
+  --node-bg: #152038; --zone-bg: #0c1324; --tray-bg: #0d1425;
+  --sh-dark: #070b16; --sh-light: #1f2e4d; --sh-drop: rgba(0, 0, 0, 0.55);
+  --bezel: rgba(79, 141, 255, 0.12); --gloss: rgba(255, 255, 255, 0.09);
+  --border: rgba(96, 165, 250, 0.18); --border-strong: rgba(96, 165, 250, 0.35);
+  --text: #eff6ff; --heading: #7cb3ff; --desc-color: #93aed6; --text-muted: #93aed6; --text-soft: #7592bd;
+  --primary: #4f8dff; --primary-fg: #091122; --primary-soft: rgba(79, 141, 255, 0.18); --primary-border: rgba(79, 141, 255, 0.45);
+  --emerald: #10d494; --emerald-soft: rgba(16, 212, 148, 0.16); --emerald-border: rgba(16, 212, 148, 0.42);
+  --api-color: #60a5fa;
+  --amber: #ff9f2e; --amber-soft: rgba(255, 159, 46, 0.16); --amber-border: rgba(255, 159, 46, 0.44);
+  --violet: #a78bfa; --violet-soft: rgba(167, 139, 250, 0.16); --violet-border: rgba(167, 139, 250, 0.42);
+  --rose: #fb5678; --rose-soft: rgba(251, 86, 120, 0.16); --rose-border: rgba(251, 86, 120, 0.44);
+}
+
+/* 7. VIBRANT 2: CORAL SUNSET + TURQUOISE (Яркий Коралл + Бирюза) */
+[data-palette="sunset"][data-theme="light"] {
+  --bg: #f6e9ec; --surface: #fcf2f4; --surface-subtle: #f0dfe3; --surface-hover: #ebd5da;
+  --surface-grad: linear-gradient(180deg, #ffffff 0%, #faedf0 100%);
+  --node-bg: #faf0f2; --zone-bg: #eedce1; --tray-bg: #f0dfe3;
+  --sh-dark: #d9c0c7; --sh-light: #ffffff; --sh-drop: rgba(225, 29, 72, 0.09);
+  --bezel: rgba(240, 185, 198, 0.48); --gloss: rgba(255, 255, 255, 0.94);
+  --border: rgba(225, 29, 72, 0.20); --border-strong: rgba(225, 29, 72, 0.38);
+  --text: #2a1820; --heading: #be185d; --desc-color: #785060; --text-muted: #785060; --text-soft: #916979;
+  --primary: #e11d48; --primary-fg: #ffffff; --primary-soft: rgba(225, 29, 72, 0.12); --primary-border: rgba(225, 29, 72, 0.36);
+  --emerald: #0d9488; --emerald-soft: rgba(13, 148, 136, 0.14); --emerald-border: rgba(13, 148, 136, 0.38);
+  --api-color: #9333ea;
+  --amber: #ea580c; --amber-soft: rgba(234, 88, 12, 0.14); --amber-border: rgba(234, 88, 12, 0.40);
+  --violet: #9333ea; --violet-soft: rgba(147, 51, 234, 0.13); --violet-border: rgba(147, 51, 234, 0.36);
+  --rose: #e11d48; --rose-soft: rgba(225, 29, 72, 0.14); --rose-border: rgba(225, 29, 72, 0.40);
+}
+[data-palette="sunset"][data-theme="dark"] {
+  --bg: #1a111d; --surface: #251829; --surface-subtle: #140d17; --surface-hover: #2f1f35;
+  --surface-grad: linear-gradient(180deg, #2b1c30 0%, #1d1321 100%);
+  --node-bg: #231728; --zone-bg: #140d17; --tray-bg: #150e18;
+  --sh-dark: #0c070e; --sh-light: #33223a; --sh-drop: rgba(0, 0, 0, 0.55);
+  --bezel: rgba(255, 92, 124, 0.12); --gloss: rgba(255, 255, 255, 0.09);
+  --border: rgba(244, 114, 182, 0.18); --border-strong: rgba(244, 114, 182, 0.36);
+  --text: #fdf2f8; --heading: #ff7a98; --desc-color: #c49eb4; --text-muted: #c49eb4; --text-soft: #a67f96;
+  --primary: #ff5c7c; --primary-fg: #1b0c14; --primary-soft: rgba(255, 92, 124, 0.18); --primary-border: rgba(255, 92, 124, 0.45);
+  --emerald: #2dd4bf; --emerald-soft: rgba(45, 212, 191, 0.16); --emerald-border: rgba(45, 212, 191, 0.42);
+  --api-color: #c084fc;
+  --amber: #fb923c; --amber-soft: rgba(251, 146, 60, 0.16); --amber-border: rgba(251, 146, 60, 0.44);
+  --violet: #c084fc; --violet-soft: rgba(192, 132, 252, 0.16); --violet-border: rgba(192, 132, 252, 0.42);
+  --rose: #ff5c7c; --rose-soft: rgba(255, 92, 124, 0.18); --rose-border: rgba(255, 92, 124, 0.45);
+}
+
 /* =====================================================================
    BASE ELEMENTS
    ===================================================================== */
