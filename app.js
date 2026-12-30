@@ -121,7 +121,9 @@
     s12: { summary: '10–16 нед.', contractW: 5, techW: 5, pilotW: 3, targetDate: '', blocker: 'Комплаенс-изоляция и верификация доступных банковских рельсов' },
     s13: { summary: '3–6 мес.', contractW: 8, techW: 8, pilotW: 4, targetDate: '', blocker: 'Проектирование фиатного МОСТА и получение агентского/банковского статуса' },
     s14: { summary: '2–4 мес.', contractW: 6, techW: 4, pilotW: 2, targetDate: '', blocker: 'Регистрация юрлица РФ / договор БПА или партнёрство с РНКО' },
-    s15: { summary: '9–18 мес.', contractW: 24, techW: 16, pilotW: 8, targetDate: '', blocker: 'Лицензирование собственной ПО/НКО и требования к капиталу' }
+    s15: { summary: '9–18 мес.', contractW: 24, techW: 16, pilotW: 8, targetDate: '', blocker: 'Лицензирование собственной ПО/НКО и требования к капиталу' },
+    s16: { summary: '6–10 нед.', contractW: 2, techW: 4, pilotW: 2, targetDate: '', blocker: 'Наличие минимум 2 живых банков РФ (ТКБ + МП) и единой шины статусов' },
+    s17: { summary: '2–4 нед.', contractW: 1, techW: 1, pilotW: 1, targetDate: '', blocker: 'Согласование регламента Pre-Compliance (проверки досье) с банком РФ и ESB' }
   };
 
   function buildDefaultFees(scheme) {
