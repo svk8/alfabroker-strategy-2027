@@ -1317,19 +1317,15 @@
         </div>
 
         <div class="hero-right-col">
-          <!-- 2-Row Compact Status / Timeline / Rate -->
+          <!-- 2-Row Plain Text Status & Rate (no pills, no Timeline, rate in % only) -->
           <div class="kpi-two-row">
             <button class="kpi-mini ${eff.isHypothesis ? 'accent-violet' : ''}" id="pillStatus" title="Изменить статус">
               <span class="km-top">Статус</span>
               <span class="km-val">${esc(eff.isHypothesis ? 'Гипотеза' : eff.actualStatus)}</span>
             </button>
-            <button class="kpi-mini" id="pillTimeline" title="Редактировать срок запуска">
-              <span class="km-top">${ico('clock', 10)} Срок</span>
-              <span class="km-val mono">${esc(tl.summary || 'Не задан')}</span>
-            </button>
             <button class="kpi-mini ${calc.effectiveCostPct <= 0.32 ? 'accent-green' : 'accent-amber'}" id="pillFees" title="Редактировать комиссии">
               <span class="km-top">Ставка</span>
-              <span class="km-val mono">${fmt(calc.effectiveCostPct, 2)}% · ${fmtRub(calc.totalCostDay)}/д</span>
+              <span class="km-val mono">${fmt(calc.effectiveCostPct, 2)}%</span>
             </button>
           </div>
 
@@ -2626,18 +2622,14 @@
                 </div>
                 <h3>${esc(eff.title)}</h3>
                 <p>${esc(eff.summary)}</p>
-                <div class="kpi-two-row" style="margin-top:12px; grid-template-columns:repeat(3, 1fr);">
-                  <div class="kpi-mini" style="padding:5px 8px; cursor:default;">
+                <div class="kpi-two-row" style="margin-top:12px;">
+                  <div class="kpi-mini" style="cursor:default;">
                     <span class="km-top">Статус</span>
-                    <span class="km-val" style="font-size:11.5px; overflow:hidden; text-overflow:ellipsis; max-width:95px;">${esc(eff.isHypothesis ? 'Гипотеза' : eff.actualStatus)}</span>
+                    <span class="km-val" style="font-size:12px; overflow:hidden; text-overflow:ellipsis; max-width:165px;">${esc(eff.isHypothesis ? 'Гипотеза' : eff.actualStatus)}</span>
                   </div>
-                  <div class="kpi-mini" style="padding:5px 8px; cursor:default;">
-                    <span class="km-top">Срок</span>
-                    <span class="km-val mono" style="font-size:11.5px;">${esc(eff.timeline.summary)}</span>
-                  </div>
-                  <div class="kpi-mini ${calc.effectiveCostPct <= 0.32 ? 'accent-green' : 'accent-amber'}" style="padding:5px 8px; cursor:default;">
+                  <div class="kpi-mini ${calc.effectiveCostPct <= 0.32 ? 'accent-green' : 'accent-amber'}" style="cursor:default;">
                     <span class="km-top">Ставка</span>
-                    <span class="km-val mono" style="font-size:11.5px;">${fmt(calc.effectiveCostPct, 2)}%</span>
+                    <span class="km-val mono" style="font-size:12px;">${fmt(calc.effectiveCostPct, 2)}%</span>
                   </div>
                 </div>
                 ${hid ? `<div style="margin-top:8px; font-size:12px; color:var(--amber); font-weight:600;">Скрыта: ${esc(formatHideLabel(hid))}</div>` : ''}
