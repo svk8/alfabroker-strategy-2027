@@ -36,7 +36,11 @@
     x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/>',
-    help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
+    help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    filter: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
+    flask: '<path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9.5V3"/><line x1="7" y1="15" x2="17" y2="15"/>',
+    compare: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
   };
 
   function ico(name, size = 14) {
@@ -143,7 +147,6 @@
       palette: 'ceramic',  // Default: Керамика + Нефрит
       theme: 'light',      // 'light' | 'dark'
       font: 'soft',        // 'soft' | 'bank' | 'editorial'
-      demoMode: false,
       activeSchemeId: 's01',
       viewMode: 'single',
       showHidden: false,
@@ -164,31 +167,63 @@
     };
   }
 
+  const WN_PREFIX = 'ALFA_STRAT_2027::';
+
   function loadStore() {
+    let raw = null;
     try {
-      let raw = localStorage.getItem(STORAGE_KEY);
+      raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         for (const k of LEGACY_KEYS) {
           raw = localStorage.getItem(k);
           if (raw) break;
         }
       }
-      if (raw) {
+    } catch (_) {}
+    if (!raw) {
+      try { raw = sessionStorage.getItem(STORAGE_KEY); } catch (_) {}
+    }
+    if (!raw && typeof window.name === 'string' && window.name.startsWith(WN_PREFIX)) {
+      raw = window.name.slice(WN_PREFIX.length);
+    }
+    if (raw) {
+      try {
         const parsed = JSON.parse(raw);
         const merged = Object.assign(defaultStore(), parsed);
         if (!DESIGN_STYLES.some(s => s.id === merged.style)) merged.style = 'neo';
-        if (!DESIGN_PALETTES.some(p => p.id === merged.palette)) merged.palette = 'ice';
+        if (!DESIGN_PALETTES.some(p => p.id === merged.palette)) merged.palette = 'ceramic';
         if (!DESIGN_FONTS.some(f => f.id === merged.font)) merged.font = 'soft';
         return merged;
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
     return defaultStore();
   }
 
   let store = loadStore();
 
   function saveStore() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+    const serialized = JSON.stringify(store);
+    try { localStorage.setItem(STORAGE_KEY, serialized); } catch (_) {}
+    try { sessionStorage.setItem(STORAGE_KEY, serialized); } catch (_) {}
+    try { window.name = WN_PREFIX + serialized; } catch (_) {}
+  }
+
+  function showSavedToast(msg) {
+    let el = document.getElementById('saveToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'saveToast';
+      el.style.cssText = 'position:fixed; bottom:22px; right:24px; z-index:200; padding:9px 15px; border-radius:11px; background:var(--primary); color:var(--primary-fg); font-size:12.5px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.18); opacity:0; transform:translateY(8px); transition:all 0.18s ease; pointer-events:none;';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg || 'Изменения сохранены';
+    el.style.opacity = '1';
+    el.style.transform = 'translateY(0)';
+    clearTimeout(window.__saveToastTimer);
+    window.__saveToastTimer = setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(8px)';
+    }, 2000);
   }
 
   function cleanExpiredHides() {
@@ -201,12 +236,128 @@
     if (changed) saveStore();
   }
 
+  // ---------- ООО «Мост» Entity Presets (Name · Jurisdiction · Type · Function · Legal Basis) ----------
+  const MOST_PRESETS = [
+    {
+      id: 'rf_tech',
+      label: 'ООО «Мост» · РФ · Техпартнёр',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'Техпартнёр',
+      routeFunction: 'Клиентский UI, передача API-ордеров и первичный KYC',
+      method: 'IT-платформа / API (0 ₽ на свой счёт)',
+      legalBasis: 'Технологический / IT-договор с банком'
+    },
+    {
+      id: 'rf_itop',
+      label: 'ООО «Мост» · РФ · IT-оператор',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'IT-оператор',
+      routeFunction: 'Оператор клиентского интерфейса, маршрутизация заявок и KYC',
+      method: 'IT-платформа / API / реестры (без хранения денег)',
+      legalBasis: 'Договор IT-оператора и технологического сопровождения'
+    },
+    {
+      id: 'rf_bpa',
+      label: 'ООО «Мост» · РФ · БПА / Агент',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'БПА / Агент банка',
+      routeFunction: 'Приём поручений, идентификация и агентское сопровождение',
+      method: 'Агентский контур / СБП · 161-ФЗ',
+      legalBasis: 'Договор банковского платёжного агента (161-ФЗ)'
+    },
+    {
+      id: 'rf_wl',
+      label: 'ООО «Мост» · РФ · White Label',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'White Label партнёр',
+      routeFunction: 'Финансовое приложение под брендом МОСТ на базе банка РФ',
+      method: 'White Label / Banking-as-a-Service API',
+      legalBasis: 'Партнёрский White Label договор с банком РФ'
+    },
+    {
+      id: 'rf_agg',
+      label: 'ООО «Мост» · РФ · Платёжный агрегатор',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'Платёжный агрегатор',
+      routeFunction: 'Агрегация фиатных платежей и маршрутизация по банкам',
+      method: 'Платёжный шлюз / СБП / реестры',
+      legalBasis: 'Договор платёжного агрегатора (161-ФЗ)'
+    },
+    {
+      id: 'rf_rnko',
+      label: 'ООО «Мост» · РФ · РНКО / НКО',
+      title: 'ООО «Мост» (РНКО)',
+      jurisdiction: 'РФ',
+      type: 'РНКО / НКО',
+      routeFunction: 'Собственный расчётный контур, эл. кошельки и переводы',
+      method: 'Прямые корсчета / СБП / клиринг',
+      legalBasis: 'Лицензия ЦБ РФ (РНКО / НКО)'
+    },
+    {
+      id: 'kg_po',
+      label: 'ОсОО «Мост» · Кыргызстан · Плат. орг.',
+      title: 'ОсОО «Мост»',
+      jurisdiction: 'Кыргызстан',
+      type: 'Платёжная организация',
+      routeFunction: 'Приём и распределение платежей на стороне КР',
+      method: 'Локальные рельсы КР / API банков КР',
+      legalBasis: 'Лицензия платёжной организации НБКР'
+    },
+    {
+      id: 'kg_tech',
+      label: 'ОсОО «Мост» · Кыргызстан · Техпартнёр',
+      title: 'ОсОО «Мост»',
+      jurisdiction: 'Кыргызстан',
+      type: 'Техпартнёр',
+      routeFunction: 'Технологическая витрина, сверка и интеграция банков КР',
+      method: 'API-шлюз / реестры (без хранения денег)',
+      legalBasis: 'Технологический договор (КР)'
+    },
+    {
+      id: 'ab_llc',
+      label: 'ООО «Мост» · Абхазия · Агент / Техпартнёр',
+      title: 'ООО «Мост»',
+      jurisdiction: 'Абхазия',
+      type: 'Агент / Техпартнёр',
+      routeFunction: 'Локальное сопровождение и клиентский контур в РА',
+      method: 'Агентский / IT-контур · RUB',
+      legalBasis: 'Агентский / технологический договор (РА)'
+    },
+    {
+      id: 'so_llc',
+      label: 'ООО «Мост» · Ю. Осетия · Агент / Техпартнёр',
+      title: 'ООО «Мост»',
+      jurisdiction: 'Южная Осетия',
+      type: 'Агент / Техпартнёр',
+      routeFunction: 'Локальное сопровождение и клиентский контур в РЮО',
+      method: 'Агентский / IT-контур · RUB',
+      legalBasis: 'Агентский / технологический договор (РЮО)'
+    }
+  ];
+
+  const ENTITY_TYPE_SUGGESTIONS = [
+    'Техпартнёр', 'IT-оператор', 'Брокер', 'Банк-партнёр', 'Банк-получатель', 'БПА / Агент банка',
+    'White Label партнёр', 'Платёжная система', 'Платёжный агрегатор',
+    'Платёжная организация', 'РНКО / НКО', 'Физлицо', 'Личный счёт'
+  ];
+  const JURISDICTION_SUGGESTIONS = ['РФ', 'Кыргызстан', 'Абхазия', 'Южная Осетия'];
+
+  function getMostPreset(id) {
+    return MOST_PRESETS.find(x => x.id === id) || MOST_PRESETS[0];
+  }
+
   // Runtime transient UI state (hydrated from persistent store)
   const initPref = (store.schemePrefs && store.schemePrefs[store.activeSchemeId]) || {};
   const ui = {
     variantIdx: Number(initPref.variantIdx) || 0,
     direction: initPref.direction || 'in',
     mostMode: initPref.mostMode || 'without',
+    mostPreset: initPref.mostPreset || 'rf_tech',
     selectedNode: 'partner',
     layers: Object.assign({ money: true, api: true, fee: true, contract: true }, store.layers || {}),
     simExpanded: false,
@@ -244,7 +395,15 @@
     revSearch: '',
     revSelected: {},
     exportFileName: 'export.txt',
-    palMenuOpen: false
+    palMenuOpen: false,
+    layerFilterOpen: false,
+    showFlowLabels: false, // Default: clean minimalist pins + hover tooltips in design-system colors
+    focusedNode: null,
+    schemeEditOpen: false,
+    nodeEditMode: false,
+    aiDrafts: {},        // `${schemeId}:${qid}` -> generated AI answer text on demand
+    editingQId: null,    // question currently being edited inline
+    addingQOpen: false
   };
 
   function persistSchemePref() {
@@ -252,7 +411,8 @@
     store.schemePrefs[store.activeSchemeId] = {
       variantIdx: ui.variantIdx,
       direction: ui.direction,
-      mostMode: ui.mostMode
+      mostMode: ui.mostMode,
+      mostPreset: ui.mostPreset
     };
     store.layers = Object.assign({}, ui.layers);
     saveStore();
@@ -291,9 +451,19 @@
       : (Array.isArray(scheme.customFeeItems) ? JSON.parse(JSON.stringify(scheme.customFeeItems)) : buildDefaultFees(scheme));
     const defTl = scheme.customTimeline || DEFAULT_TIMELINES[scheme.id] || { summary: '6–10 нед.', contractW: 3, techW: 3, pilotW: 2, targetDate: '', blocker: '' };
     const timeline = Object.assign({}, defTl, ov.timeline || {});
+    const isHypothesis = ov.isHypothesis !== undefined ? Boolean(ov.isHypothesis) : Boolean(scheme.unconfirmedLinks);
     return {
+      title: ov.title !== undefined && ov.title !== '' ? ov.title : scheme.title,
+      shortTitle: ov.shortTitle !== undefined && ov.shortTitle !== '' ? ov.shortTitle : scheme.shortTitle,
+      summary: ov.summary !== undefined && ov.summary !== '' ? ov.summary : scheme.summary,
+      jurisdictions: Array.isArray(ov.jurisdictions) && ov.jurisdictions.length ? ov.jurisdictions : scheme.jurisdictions,
+      legalBasis: ov.legalBasis !== undefined && ov.legalBasis !== '' ? ov.legalBasis : (scheme.legal && scheme.legal[0] ? scheme.legal[0] : 'Перевод собственных средств (Transfer to Self) / банковский договор'),
+      isHypothesis,
+      nodeOverrides: ov.nodeOverrides || {},
+      autoQReplies: ov.autoQReplies || {},
+      schemeQuestions: Array.isArray(ov.schemeQuestions) ? ov.schemeQuestions : null,
       readiness: ov.readiness || scheme.readiness,
-      actualStatus: ov.actualStatus || scheme.actualStatus,
+      actualStatus: isHypothesis && !ov.actualStatus ? 'Гипотеза' : (ov.actualStatus || scheme.actualStatus),
       decision: ov.decision || scheme.decision,
       owner: ov.owner !== undefined ? ov.owner : scheme.owner,
       deadline: ov.deadline !== undefined ? ov.deadline : scheme.deadline,
@@ -412,7 +582,7 @@
     if (ui.mostMode === 'with') {
       signals.push({
         tone: 'warn',
-        title: 'Включён режим «С МОСТОМ» — проверьте добавленную ценность',
+        title: 'Включён режим «Мост» — проверьте добавленную ценность',
         text: `В этой схеме МОСТ даёт: ${scheme.roleMostWith}. Убедитесь, что дополнительная комиссия и срок регистрации МОСТА окупаются.`
       });
     }
@@ -451,22 +621,74 @@
     svgEl.querySelectorAll('text[data-max-w]').forEach(el => fitSvgText(el, Number(el.dataset.maxW)));
   }
 
-  // ---------- Build 5 Participant Nodes (clean text, linear icon keys) ----------
+  // ---------- Build 5 Uniform Participant Nodes (Type + Jurisdiction / Title / Function + Method / Legal Basis) ----------
+  function inferJurisdiction(text, fallback) {
+    const t = String(text || '').toLowerCase();
+    if (t.includes('кыргыз') || t.includes('крг') || t.includes('нбкр') || t.includes(' кр')) return 'Кыргызстан';
+    if (t.includes('абхаз')) return 'Абхазия';
+    if (t.includes('осет')) return 'Южная Осетия';
+    if (t.includes('рф') || t.includes('росси') || t.includes('цб рф')) return 'РФ';
+    return fallback || 'РФ';
+  }
+  function inferPartnerType(variant) {
+    const txt = (variant.partnerBadge + ' ' + variant.partnerName).toLowerCase();
+    if (txt.includes('paygine') || txt.includes('тех') || txt.includes('baas')) return 'Техпартнёр';
+    if (txt.includes('sendy') || txt.includes('платёжн') || txt.includes('пс ')) return 'Платёжная система';
+    if (txt.includes('рнко')) return 'РНКО';
+    if (txt.includes('бпа') || txt.includes('агент')) return 'Агент';
+    return 'Банк-партнёр';
+  }
+  function applyNodeOv(base, ovMap) {
+    const nov = (ovMap && ovMap[base.id]) || {};
+    const type = nov.type !== undefined && nov.type !== '' ? nov.type : base.type;
+    const jurisdiction = nov.jurisdiction !== undefined && nov.jurisdiction !== '' ? nov.jurisdiction : base.jurisdiction;
+    const title = nov.title !== undefined && nov.title !== '' ? nov.title : base.title;
+    const routeFunction = nov.routeFunction !== undefined && nov.routeFunction !== '' ? nov.routeFunction : base.routeFunction;
+    const method = nov.method !== undefined && nov.method !== '' ? nov.method : base.method;
+    const legalBasis = nov.legalBasis !== undefined && nov.legalBasis !== '' ? nov.legalBasis : base.legalBasis;
+    const fee = nov.fee !== undefined && nov.fee !== '' ? nov.fee : base.meta.fee;
+    const openQuestions = nov.openQuestions !== undefined && nov.openQuestions !== '' ? nov.openQuestions : base.meta.openQuestions;
+    return Object.assign({}, base, {
+      type, jurisdiction, title, routeFunction, method, legalBasis,
+      meta: Object.assign({}, base.meta, {
+        title,
+        jurisdiction,
+        legalStatus: type,
+        role: routeFunction,
+        method,
+        legalBasis,
+        fee,
+        openQuestions
+      })
+    });
+  }
+
+  // ---------- Build Participant Nodes (AlfaBroker ALWAYS in KR zone; Money -> Client KR Account -> Transit -> AlfaBroker; Optional ООО «Мост» in RF) ----------
   function buildNodes(scheme, variant, eff, calc) {
     const isWithMost = ui.mostMode === 'with';
     const isOut = ui.direction === 'out';
-    return {
+    const targetJur = eff.jurisdictions[eff.jurisdictions.length - 1] || 'Кыргызстан';
+    const pMeta = variant.partnerMeta || {};
+    const tMeta = (scheme.targetBank && scheme.targetBank.meta) || {};
+    const dMeta = (scheme.destAccount && scheme.destAccount.meta) || {};
+    const mp = getMostPreset(ui.mostPreset);
+    const bankShort = cleanText(scheme.targetBank.name);
+
+    const raw = {
       client_rf: {
         id: 'client_rf', icon: 'user',
-        badge: isOut ? 'Физлицо РФ (Получатель)' : 'Физлицо — резидент РФ',
-        title: isOut ? 'Получатель возврата (RUB)' : 'Отправитель (RUB)',
-        line1: 'Личный счёт / карта банка РФ',
-        line2: isOut ? 'Зачисление на счёт в РФ (115-ФЗ)' : 'Паспорт РФ · СБП / перевод',
+        type: 'Физлицо',
+        jurisdiction: 'РФ',
+        title: isOut ? 'Получатель вывода (RUB)' : 'Отправитель (RUB)',
+        routeFunction: isOut ? 'Получение собственных средств на счёт в РФ' : 'Отправка собственных RUB в банк-партнёр РФ',
+        method: isOut ? 'Зачисление на счёт / карту РФ' : cleanText(variant.railInSub || 'СБП / Межбанк / Карта'),
+        legalBasis: 'Перевод собственных средств (Transfer to Self)',
         meta: {
-          title: 'Физическое лицо — резидент РФ', jurisdiction: 'Российская Федерация',
-          role: isOut ? 'Получатель обратного вывода собственных средств в РФ' : 'Инициатор перевода собственных рублевых средств',
-          legalStatus: 'Налоговый и валютный резидент РФ',
-          moneyIn: isOut ? 'RUB из зарубежного банка (возврат/вывод)' : '— (исходный источник)',
+          title: isOut ? 'Получатель вывода (RUB)' : 'Отправитель (RUB)',
+          jurisdiction: 'РФ',
+          role: isOut ? 'Получатель обратного вывода собственных средств в РФ' : 'Инициатор перевода собственных рублёвых средств',
+          legalStatus: 'Физлицо · резидент РФ',
+          moneyIn: isOut ? 'RUB из банка КР (возврат/вывод)' : '— (исходный источник)',
           moneyOut: isOut ? '—' : 'RUB с личного счёта/карты в банке РФ',
           legalBasis: 'Перевод собственных средств (Transfer to Self)',
           fee: `Итоговая клиентская ставка: ${fmt(calc.clientRatePct, 2)}% (расчёт)`,
@@ -474,119 +696,387 @@
           agreements: 'Клиентская оферта'
         }
       },
-      platform: {
-        id: 'platform', icon: isWithMost ? 'bridge' : 'building',
-        badge: isWithMost ? 'МОСТ · Фиатный слой / UI' : 'ОсОО «АльфаБрокер» (КР)',
-        title: isWithMost ? 'МОСТ (Без крипты)' : 'АльфаБрокер',
-        line1: isWithMost ? '• Клиентский интерфейс и KYC' : '• Онбординг и первичный KYC',
-        line2: isWithMost ? '• Роль: IT / Агент / White Label' : '• Сверка: ФИО РФ = ФИО КР',
-        line3: isWithMost ? '• Режим: с участием МОСТА' : '• Прямая схема (без МОСТА)',
+      most_node: {
+        id: 'most_node', icon: 'bridge',
+        type: mp.type,
+        jurisdiction: mp.jurisdiction,
+        title: mp.title,
+        routeFunction: mp.routeFunction,
+        method: mp.method,
+        legalBasis: mp.legalBasis,
         meta: {
-          title: isWithMost ? 'МОСТ (Опциональная фиатная надстройка)' : 'ОсОО «АльфаБрокер» (Прямое взаимодействие)',
-          jurisdiction: isWithMost ? `Выбор юрисдикции (${scheme.jurisdictions.join(' / ')})` : 'Кыргызская Республика',
-          role: isWithMost ? scheme.roleMostWith : scheme.roleMostWithout,
-          legalStatus: isWithMost ? 'IT-компания / БПА / White Label / Лицензируемое лицо' : 'Лицензированный брокер КР',
-          moneyIn: isWithMost ? 'Оптимально: 0 ₽ на себя (только IT/UI и ордера)' : 'Отдельный этап: пополнение брокерского счёта из банка КР',
-          moneyOut: isWithMost ? 'Платёжные инструкции / API-ордера' : 'Вывод по поручению клиента',
-          legalBasis: isWithMost ? 'Технологический / агентский договор с партнёром' : 'Брокерский договор (КР)',
+          title: mp.title,
+          jurisdiction: mp.jurisdiction,
+          role: `${mp.routeFunction}. ${scheme.roleMostWith}`,
+          legalStatus: `${mp.type} (${mp.jurisdiction})`,
+          moneyIn: 'Оптимально: 0 ₽ на себя (только IT/UI, KYC и ордера)',
+          moneyOut: 'Платёжные инструкции / API-ордера',
+          legalBasis: mp.legalBasis,
           fee: `Наша маржа: ${fmt(calc.marginPct, 2)}% (${fmtRub(calc.opProfitDay)}/д)`,
-          openQuestions: isWithMost ? 'Окупает ли добавление юрлица МОСТ его юридический и комиссионный оверхед?' : 'Нужна ли российская IT-обвязка для договора с банком РФ?',
+          openQuestions: 'Окупает ли добавление ООО «Мост» его юридический и комиссионный оверхед?',
           agreements: scheme.statusNote
         }
       },
       partner: {
         id: 'partner', icon: 'landmark',
-        badge: cleanText(variant.partnerBadge),
+        type: inferPartnerType(variant),
+        jurisdiction: inferJurisdiction(pMeta.jurisdiction || variant.partnerLegal || variant.partnerBadge, 'РФ'),
         title: cleanText(variant.partnerName),
-        legal: cleanText(variant.partnerLegal),
-        bullets: (variant.partnerBullets || []).map(cleanText),
-        meta: Object.assign({ title: cleanText(variant.partnerName) }, variant.partnerMeta)
+        routeFunction: cleanText((variant.partnerBullets && variant.partnerBullets[0]) || pMeta.role || 'Приём RUB в РФ и прямой перевод на счёт клиента'),
+        method: cleanText((variant.railInSub || '') + (variant.railCrossSub ? ' → ' + variant.railCrossSub : '')),
+        legalBasis: cleanText(pMeta.legalBasis || 'Договор расчётного партнёрства · 115-ФЗ'),
+        meta: Object.assign({ title: cleanText(variant.partnerName) }, pMeta)
       },
-      target_bank: {
-        id: 'target_bank', icon: 'landmark',
-        badge: 'Принимающий банк / контур',
-        title: cleanText(scheme.targetBank.name),
-        line1: cleanText(variant.targetBankLine || scheme.targetBank.bullets[0]),
-        line2: cleanText(scheme.targetBank.bullets[1] || ''),
-        line3: cleanText(scheme.targetBank.bullets[2] || ''),
-        meta: Object.assign({ title: cleanText(scheme.targetBank.name) }, scheme.targetBank.meta)
+      client_kr: {
+        id: 'client_kr', icon: 'card',
+        type: 'Личный счёт в банке',
+        jurisdiction: inferJurisdiction(tMeta.jurisdiction || bankShort, targetJur),
+        title: `Счёт клиента · ${bankShort}`,
+        routeFunction: isOut
+          ? 'Приём средств от ОсОО «АльфаБрокер» и вывод RUB в РФ'
+          : 'Деньги поступают сразу на счёт клиента (RUB → RUB, без FX)',
+        method: cleanText(variant.railCrossSub || 'Прямой корсчёт ЛОРО/НОСТРО · транзит в Брокер (согласовано с ESB)'),
+        legalBasis: cleanText(dMeta.legalBasis || 'Личный счёт физлица (Transfer to Self) + транзит (согласовано с ESB)'),
+        meta: {
+          title: `Счёт клиента · ${bankShort}`,
+          jurisdiction: inferJurisdiction(tMeta.jurisdiction || bankShort, targetJur),
+          role: 'Личный рублёвый счёт того же клиента в банке КР: деньги от партнёра РФ зачисляются напрямую на счёт клиента и транзитом уходят в ОсОО «АльфаБрокер» (согласовано с ESB).',
+          legalStatus: 'Личный счёт физлица в коммерческом банке КР (НБКР)',
+          moneyIn: isOut ? 'RUB с брокерского счёта ОсОО «АльфаБрокер»' : `Прямое зачисление RUB от ${cleanText(variant.partnerName)} без конвертации`,
+          moneyOut: isOut ? `Обратный перевод RUB в ${cleanText(variant.partnerName)}` : 'Транзит RUB на брокерский счёт в ОсОО «АльфаБрокер» (согласовано с ESB)',
+          legalBasis: 'Договор банковского счёта физлица (Transfer to Self) + поручение на транзит (ESB)',
+          fee: tMeta.fee || 'В рамках банковского тарифа / 0% на транзит',
+          openQuestions: tMeta.openQuestions || 'Тиражирование согласованной с ESB транзитной модели на Айыл / Элдик / ФКБ',
+          agreements: 'Транзитная схема через личный счёт клиента согласована с ESB'
+        }
       },
-      dest_account: {
-        id: 'dest_account', icon: 'card',
-        badge: isOut ? 'Источник вывода (счёт клиента)' : 'Конечный счёт (Transfer to Self)',
-        title: cleanText(scheme.destAccount.name),
-        line1: cleanText(scheme.destAccount.bullets[0] || ''),
-        line2: cleanText(scheme.destAccount.bullets[1] || ''),
-        line3: cleanText(scheme.destAccount.bullets[2] || '• Этап 2 → АльфаБрокер (отдельно)'),
-        meta: Object.assign({ title: cleanText(scheme.destAccount.name) }, scheme.destAccount.meta)
+      alfabroker: {
+        id: 'alfabroker', icon: 'building',
+        type: 'Брокер',
+        jurisdiction: 'Кыргызстан',
+        title: 'ОсОО «АльфаБрокер»',
+        routeFunction: isOut
+          ? 'Списание по поручению клиента на личный счёт в банке КР'
+          : 'KYC клиента + передача данных банкам; транзит RUB (согласовано с ESB)',
+        method: isWithMost ? 'KYC клиента → API в банки РФ/КР (UI через ООО «Мост»)' : 'KYC клиента → передача данных банкам РФ и КР по API',
+        legalBasis: 'Брокерский договор (лицензия КР) + согласие ESB на транзит',
+        meta: {
+          title: 'ОсОО «АльфаБрокер»',
+          jurisdiction: 'Кыргызстан',
+          role: isWithMost ? 'Конечное зачисление на брокерский счёт в КР (транзитом через личный счёт клиента)' : scheme.roleMostWithout,
+          legalStatus: 'Лицензированный брокер в Кыргызской Республике',
+          moneyIn: isOut ? '—' : 'Транзитное зачисление RUB с личного счёта клиента в банке КР (согласовано с ESB)',
+          moneyOut: isOut ? 'Вывод RUB на личный счёт клиента в банке КР' : 'Операции клиента на брокерском счёте',
+          legalBasis: 'Брокерский договор (КР)',
+          fee: `Наша маржа: ${fmt(calc.marginPct, 2)}% (${fmtRub(calc.opProfitDay)}/д)`,
+          openQuestions: 'Автоматизация сверки транзитных зачислений по API со всеми банками КР',
+          agreements: `ESB: транзитный ход средств со счёта клиента в АльфаБрокер согласован. ${scheme.statusNote}`
+        }
       }
     };
+
+    const novMap = eff.nodeOverrides || {};
+    return {
+      client_rf: applyNodeOv(raw.client_rf, novMap),
+      most_node: applyNodeOv(raw.most_node, novMap),
+      partner: applyNodeOv(raw.partner, novMap),
+      client_kr: applyNodeOv(raw.client_kr, novMap),
+      alfabroker: applyNodeOv(raw.alfabroker, novMap)
+    };
+  }
+
+  // ---------- Dynamic Auto-Answers Generator (recalculates live after ANY scheme/node edit) ----------
+  function buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc) {
+    const isWithMost = ui.mostMode === 'with';
+    const isOut = ui.direction === 'out';
+    const nList = isWithMost
+      ? [nodes.client_rf, nodes.most_node, nodes.partner, nodes.client_kr, nodes.alfabroker]
+      : [nodes.client_rf, nodes.partner, nodes.client_kr, nodes.alfabroker];
+    const targetGap = calc.effectiveCostPct - 0.30;
+    const rateVerdict = calc.effectiveCostPct <= 0.30
+      ? `Укладывается в целевой ориентир 0,30% (текущая себестоимость ${fmt(calc.effectiveCostPct, 2)}%).`
+      : `Выше цели 0,30% на ${fmt(targetGap, 2)} п.п. — требуется оптимизация комиссии партнёров или объёмная скидка.`;
+
+    return [
+      {
+        id: 'aq_who',
+        q: 'Кто участвует в маршруте (тип, юрисдикция и роль каждого)?',
+        auto: nList.map(n => `${n.title} (${n.type}, ${n.jurisdiction}) — ${n.routeFunction}`).join('; ') + '.'
+      },
+      {
+        id: 'aq_legal',
+        q: 'Какое правовое основание у перевода и транзита в ОсОО «АльфаБрокер»?',
+        auto: `Деньги от «${nodes.partner.title}» зачисляются сразу на «${nodes.client_kr.title}» (Transfer to Self) и далее транзитом идут в «${nodes.alfabroker.title}» (Кыргызстан) — транзитная схема уже согласована с ESB. Базовое основание: ${eff.legalBasis}.`
+      },
+      {
+        id: 'aq_most',
+        q: 'Работаем напрямую (Брокер) или с участием ООО «Мост»?',
+        auto: isWithMost
+          ? `Режим «Мост»: в контуре участвует «${nodes.most_node.title}» (${nodes.most_node.type}, ${nodes.most_node.jurisdiction}). Функция: ${nodes.most_node.routeFunction}. Основание: ${nodes.most_node.legalBasis}.`
+          : `Режим «Брокер»: работа без ООО «Мост» — минимум посредников, «${nodes.alfabroker.title}» (Кыргызстан) принимает средства транзитом со счёта клиента в банке КР.`
+      },
+      {
+        id: 'aq_econ',
+        q: 'Какова экономика маршрута и достижима ли ставка 0,30%?',
+        auto: `При обороте ${fmt(eff.econ.dailyVolMln)} млн ₽/д (${eff.econ.workDays} дн./мес) себестоимость составляет ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(calc.totalCostDay)}/д · ${fmtRub(calc.totalCostMon)}/мес). ${rateVerdict}`
+      },
+      {
+        id: 'aq_status',
+        q: 'Подтверждён ли маршрут или это рабочая гипотеза?',
+        auto: eff.isHypothesis
+          ? `Схема переведена в статус ГИПОТЕЗЫ (факт: ${eff.actualStatus}, решение: ${eff.decision}). Перед запуском необходимо подтвердить договорной и технический контур с «${nodes.partner.title}».`
+          : `Рабочий статус: «${eff.actualStatus}» (решение: ${eff.decision}, готовность: ${eff.readiness}). Срок запуска: ${eff.timeline.summary}.`
+      },
+      {
+        id: 'aq_kyc',
+        q: 'Как организованы KYC, комплаенс 115-ФЗ и технический обмен (API)?',
+        auto: `Клиент проходит KYC у Брокера («${nodes.alfabroker.title}»${isWithMost ? ', через интерфейс ' + nodes.most_node.title : ''}), после чего Брокер передаёт верифицированный KYC-пакет и данные банкам — в «${nodes.partner.title}» (контроль 115-ФЗ в РФ) и в «${nodes.client_kr.title}» (КР) по API/реестрам.`
+      },
+      {
+        id: 'aq_timeline',
+        q: 'Какие сроки реализации и что является главным блокером?',
+        auto: `Ориентир запуска: ${eff.timeline.summary}. Главный фактор срока: ${eff.timeline.blocker || 'согласование договора и тестовая интеграция'}.`
+      },
+      {
+        id: 'aq_reverse',
+        q: 'Поддерживается ли обратный вывод и как обрабатываются возвраты?',
+        auto: `Текущий режим просмотра: ${isOut ? 'Обратный вывод (в РФ)' : 'Ввод средств (из РФ)'}. При обратном выводе средства идут из «${nodes.alfabroker.title}» через «${nodes.client_kr.title}» обратно на счёт «${nodes.client_rf.title}» с пакетом документов по 115-ФЗ.`
+      }
+    ];
   }
 
   // ---------- Simulation Steps ----------
   function buildSimSteps(scheme, variant, calc) {
     const isOut = ui.direction === 'out';
     const isWithMost = ui.mostMode === 'with';
-    const actorName = isWithMost ? 'МОСТ' : 'АльфаБрокер';
+    const actorName = isWithMost ? getMostPreset(ui.mostPreset).title : 'ОсОО «АльфаБрокер»';
+    const actorNode = isWithMost ? 'most_node' : 'alfabroker';
     const feeRub = ui.simAmount * (calc.effectiveCostPct / 100);
     const netRub = Math.max(0, ui.simAmount - feeRub);
 
     if (ui.simScenario === 'refund') {
       return [
-        { label: '1. Ордер', title: `Шаг 1. Создание заявки в ${actorName}`, desc: `Клиент инициирует перевод ${fmt(ui.simAmount)} ₽. Сформирован KYC-пакет и API-ордер.`, nodes: ['client_rf', 'platform'], paths: ['path-api-1', 'path-api-2'], feeShown: 0, balance: ui.simAmount },
+        { label: '1. Ордер', title: `Шаг 1. Создание заявки (${actorName})`, desc: `Клиент инициирует перевод ${fmt(ui.simAmount)} ₽. Сформирован KYC-пакет и API-ордер.`, nodes: ['client_rf', actorNode], paths: [isWithMost ? 'path-api-1' : 'path-api-direct', isWithMost ? 'path-api-2' : 'path-api-4'], feeShown: 0, balance: ui.simAmount },
         { label: '2. Приём', title: `Шаг 2. Приём средств в ${variant.partnerName}`, desc: `Средства ${fmt(ui.simAmount)} ₽ поступили на приёмный контур (${variant.railInSub}).`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
-        { label: '3. Отправка', title: `Шаг 3. Передача в ${scheme.targetBank.name}`, desc: `Партнёр направляет перевод по каналу «${variant.railCrossSub}».`, nodes: ['partner', 'target_bank'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
-        { label: '4. Ошибка', isErr: true, title: 'Шаг 4. Отказ зачисления (несовпадение ФИО / реквизитов)', desc: `Принимающий банк отклоняет зачисление из-за несовпадения реквизитов или статуса счёта.`, nodes: ['target_bank'], paths: ['path-unconf-1'], feeShown: feeRub, balance: netRub },
-        { label: '5. Возврат', isErr: true, title: 'Шаг 5. Автоматический возврат средств (T+1 / T+3)', desc: `Средства возвращаются по корсчёту в ${variant.partnerName} с фиксацией причины возврата.`, nodes: ['target_bank', 'partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
-        { label: '6. Вернулись', title: 'Шаг 6. Возврат клиенту в РФ + Webhook', desc: `Клиент получает возврат на исходный счёт РФ; статус RETURNED передаётся в ${actorName}.`, nodes: ['partner', 'client_rf', 'platform'], paths: ['path-money-1', 'path-api-3'], feeShown: 0, balance: ui.simAmount }
+        { label: '3. Перевод', title: `Шаг 3. Отправка сразу на счёт клиента в КР`, desc: `Партнёр направляет перевод по каналу «${variant.railCrossSub}».`, nodes: ['partner', 'client_kr'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+        { label: '4. Ошибка', isErr: true, title: 'Шаг 4. Отказ зачисления (несовпадение ФИО / реквизитов)', desc: `Банк КР отклоняет зачисление на личный счёт клиента из-за несовпадения реквизитов.`, nodes: ['client_kr'], paths: ['path-unconf-1'], feeShown: feeRub, balance: netRub },
+        { label: '5. Возврат', isErr: true, title: 'Шаг 5. Автоматический возврат средств (T+1 / T+3)', desc: `Средства возвращаются по корсчёту в ${variant.partnerName} с фиксацией причины возврата.`, nodes: ['client_kr', 'partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+        { label: '6. Вернулись', title: 'Шаг 6. Возврат клиенту в РФ + Webhook', desc: `Клиент получает возврат на исходный счёт РФ; статус RETURNED передаётся в ${actorName}.`, nodes: ['partner', 'client_rf', actorNode], paths: ['path-money-1', 'path-api-4'], feeShown: 0, balance: ui.simAmount }
       ];
     }
     if (ui.simScenario === 'hold') {
       return [
-        { label: '1. Ордер', title: `Шаг 1. Создание заявки в ${actorName}`, desc: `Клиент отправляет поручение на ${fmt(ui.simAmount)} ₽ с базовыми данными KYC.`, nodes: ['client_rf', 'platform'], paths: ['path-api-1', 'path-api-2'], feeShown: 0, balance: ui.simAmount },
+        { label: '1. Ордер', title: `Шаг 1. Создание заявки (${actorName})`, desc: `Клиент отправляет поручение на ${fmt(ui.simAmount)} ₽ с базовыми данными KYC.`, nodes: ['client_rf', actorNode], paths: [isWithMost ? 'path-api-1' : 'path-api-direct'], feeShown: 0, balance: ui.simAmount },
         { label: '2. Приём', title: `Шаг 2. Поступление RUB в ${variant.partnerName}`, desc: `Деньги (${fmt(ui.simAmount)} ₽) зачислены на приёмный контур партнёра.`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
-        { label: '3. HOLD', isErr: true, title: 'Шаг 3. Приостановка по 115-ФЗ / AML-триггеру', desc: `Сработало правило финмониторинга (дневной лимит или нетипичная сумма). Платёж переведён в статус HOLD.`, nodes: ['partner'], paths: ['path-api-3'], feeShown: 0, balance: ui.simAmount },
-        { label: '4. Запрос', isErr: true, title: `Шаг 4. Запрос документов через API ${actorName}`, desc: `Партнёр отправляет webhook HOLD_DOC_REQUIRED: запрос подтверждения источника средств.`, nodes: ['partner', 'platform', 'client_rf'], paths: ['path-api-3', 'path-api-1'], feeShown: 0, balance: ui.simAmount },
-        { label: '5. Решение', title: 'Шаг 5. Комплаенс-разбор (SLA 2–24 ч)', desc: `Офицер финмониторинга проверяет документы: разблокировка в КР или отказ с возвратом.`, nodes: ['partner'], paths: ['path-api-2'], feeShown: feeRub, balance: netRub },
-        { label: '6. Итог', title: 'Шаг 6. Закрытие инцидента и запись в журнал', desc: `Платёж завершён или безопасно возвращён с записью в аудит-лог.`, nodes: ['partner', 'platform'], paths: ['path-api-3'], feeShown: feeRub, balance: netRub }
+        { label: '3. HOLD', isErr: true, title: 'Шаг 3. Приостановка по 115-ФЗ / AML-триггеру', desc: `Сработало правило финмониторинга (дневной лимит или нетипичная сумма). Платёж переведён в статус HOLD.`, nodes: ['partner'], paths: ['path-api-4'], feeShown: 0, balance: ui.simAmount },
+        { label: '4. Запрос', isErr: true, title: `Шаг 4. Запрос документов через API`, desc: `Партнёр отправляет webhook HOLD_DOC_REQUIRED: запрос подтверждения источника средств.`, nodes: ['partner', actorNode, 'client_rf'], paths: ['path-api-4'], feeShown: 0, balance: ui.simAmount },
+        { label: '5. Решение', title: 'Шаг 5. Комплаенс-разбор (SLA 2–24 ч)', desc: `Офицер финмониторинга проверяет документы: разблокировка в КР или отказ с возвратом.`, nodes: ['partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+        { label: '6. Итог', title: 'Шаг 6. Закрытие инцидента и запись в журнал', desc: `Платёж завершён или безопасно возвращён с записью в аудит-лог.`, nodes: ['partner', actorNode], paths: ['path-api-4'], feeShown: feeRub, balance: netRub }
       ];
     }
     if (isOut) {
       return [
-        { label: '1. Заявка', title: `Шаг 1. Заявка на обратный вывод (${actorName})`, desc: `Клиент инициирует обратный вывод ${fmt(ui.simAmount)} ₽ со счёта в ${scheme.targetBank.name} на счёт в банке РФ.`, nodes: ['dest_account', 'platform'], paths: ['path-api-4', 'path-api-2'], feeShown: 0, balance: ui.simAmount },
-        { label: '2. Списание', title: `Шаг 2. Списание со счёта клиента в ${scheme.targetBank.name}`, desc: `Зарубежный банк списывает ${fmt(ui.simAmount)} ₽ с основанием «возврат собственных средств».`, nodes: ['dest_account', 'target_bank'], paths: ['path-money-3'], feeShown: 0, balance: ui.simAmount },
-        { label: '3. Обратный мост', title: `Шаг 3. Обратный перевод → ${variant.partnerName}`, desc: `Перевод RUB по корсчёту в обратном направлении с пакетом документов для комплаенса РФ.`, nodes: ['target_bank', 'partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+        { label: '1. Заявка', title: `Шаг 1. Поручение на обратный вывод (${actorName})`, desc: `Клиент инициирует вывод ${fmt(ui.simAmount)} ₽ из ОсОО «АльфаБрокер» транзитом через свой счёт в КР на счёт в РФ.`, nodes: ['alfabroker', 'client_kr'], paths: ['path-money-3'], feeShown: 0, balance: ui.simAmount },
+        { label: '2. Транзит', title: `Шаг 2. Перевод из ОсОО «АльфаБрокер» на личный счёт в КР`, desc: `Средства (${fmt(ui.simAmount)} ₽) зачисляются на личный счёт клиента в ${scheme.targetBank.name}.`, nodes: ['alfabroker', 'client_kr'], paths: ['path-money-3'], feeShown: 0, balance: ui.simAmount },
+        { label: '3. Обратный мост', title: `Шаг 3. Перевод RUB из банка КР → ${variant.partnerName}`, desc: `Перевод RUB по корсчёту в обратном направлении с пакетом документов для 115-ФЗ РФ.`, nodes: ['client_kr', 'partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
         { label: '4. 115-ФЗ РФ', title: 'Шаг 4. Входящий контроль 115-ФЗ в РФ', desc: `${variant.partnerName} проверяет ФИО и удерживает себестоимость ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(feeRub)}).`, nodes: ['partner'], paths: ['path-fee-1'], feeShown: feeRub, balance: netRub },
         { label: '5. Выплата', title: 'Шаг 5. Зачисление на счёт клиента в банке РФ', desc: `Чистая сумма ${fmt(netRub)} ₽ зачисляется на личный рублёвый счёт клиента в РФ.`, nodes: ['partner', 'client_rf'], paths: ['path-money-1'], feeShown: feeRub, balance: netRub },
-        { label: '6. Вебхук', title: `Шаг 6. Подтверждение и сверка реестра`, desc: `Финальный статус CREDITED_RF передаётся в ${actorName}.`, nodes: ['client_rf', 'platform'], paths: ['path-api-3', 'path-api-1'], feeShown: feeRub, balance: netRub }
+        { label: '6. Сверка', title: `Шаг 6. Подтверждение и сверка реестра (API)`, desc: `Финальный статус CREDITED_RF передаётся в ОсОО «АльфаБрокер».`, nodes: ['client_rf', 'alfabroker'], paths: ['path-api-4'], feeShown: feeRub, balance: netRub }
       ];
     }
     return [
-      { label: '1. KYC', title: `Шаг 1. Инициация в ${actorName} и сверка KYC`, desc: `Клиент создаёт заявку на ${fmt(ui.simAmount)} ₽. Проверяется паспорт РФ и совпадение ФИО; API-ордер уходит партнёру.`, nodes: ['client_rf', 'platform'], paths: ['path-api-1', 'path-api-2'], feeShown: 0, balance: ui.simAmount },
-      { label: '2. Приём', title: `Шаг 2. Приём рублей в РФ (${variant.railInSub})`, desc: `Клиент оплачивает ${fmt(ui.simAmount)} ₽. Деньги поступают на приёмный контур ${variant.partnerName}.`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
-      { label: '3. 115-ФЗ', title: 'Шаг 3. Комплаенс 115-ФЗ и контроль лимитов', desc: `${variant.partnerName} проверяет KYC-пакет, статус Transfer to Self и лимиты ЦБ РФ.`, nodes: ['partner'], paths: ['path-api-2'], feeShown: 0, balance: ui.simAmount },
-      { label: '4. Комиссия', title: 'Шаг 4. Расчёт комиссий и клиринг', desc: `Удерживается расчётная себестоимость маршрута ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(feeRub)} с ${fmtRub(ui.simAmount)}).`, nodes: ['partner'], paths: ['path-fee-1'], feeShown: feeRub, balance: netRub },
-      { label: '5. Перевод', title: `Шаг 5. Перевод RUB → ${scheme.targetBank.name}`, desc: `Средства (${fmt(netRub)} ₽) направляются через «${variant.railCrossSub}» в RUB без FX-потерь.`, nodes: ['partner', 'target_bank'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
-      { label: '6. Зачислено', title: 'Шаг 6. Зачисление на счёт клиента и Webhook', desc: `Зачислено ${fmt(netRub)} ₽ на личный счёт клиента. Статус возвращается в ${actorName}.`, nodes: ['target_bank', 'dest_account', 'platform'], paths: ['path-money-3', 'path-api-4', 'path-api-3'], feeShown: feeRub, balance: netRub }
+      { label: '1. KYC', title: `Шаг 1. Клиент проходит KYC у Брокера → передача банкам`, desc: `Клиент проходит KYC в ОсОО «АльфаБрокер»${isWithMost ? ' (интерфейс ' + actorName + ')' : ''}, после чего Брокер передаёт KYC-пакет и данные в ${variant.partnerName} (РФ) и ${scheme.targetBank.name} (КР).`, nodes: ['client_rf', 'alfabroker', 'partner', 'client_kr'], paths: [isWithMost ? 'path-api-1' : 'path-api-direct', 'path-api-4', 'path-api-kr'], feeShown: 0, balance: ui.simAmount },
+      { label: '2. Приём', title: `Шаг 2. Приём рублей в РФ (${variant.railInSub})`, desc: `Клиент отправляет ${fmt(ui.simAmount)} ₽. Средства поступают в ${variant.partnerName}.`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
+      { label: '3. Комиссия', title: 'Шаг 3. Комплаенс 115-ФЗ и расчёт комиссий', desc: `${variant.partnerName} проводит контроль 115-ФЗ и удерживает себестоимость ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(feeRub)}).`, nodes: ['partner'], paths: ['path-fee-1'], feeShown: feeRub, balance: netRub },
+      { label: '4. В КР', title: `Шаг 4. Зачисление СРАЗУ на личный счёт клиента в КР`, desc: `Средства (${fmt(netRub)} ₽) зачисляются напрямую на личный рублёвый счёт клиента в ${scheme.targetBank.name} (RUB → RUB без FX).`, nodes: ['partner', 'client_kr'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+      { label: '5. Транзит', title: 'Шаг 5. Транзит со счёта клиента в ОсОО «АльфаБрокер»', desc: `Согласовано с ESB: ${fmt(netRub)} ₽ транзитом зачисляются с личного счёта клиента на брокерский счёт в ОсОО «АльфаБрокер» (Кыргызстан).`, nodes: ['client_kr', 'alfabroker'], paths: ['path-money-3'], feeShown: feeRub, balance: netRub },
+      { label: '6. Сверка', title: 'Шаг 6. Подтверждение статуса и сверка реестра (API)', desc: `Зачислено ${fmt(netRub)} ₽ на брокерский счёт клиента. Реестр и статус синхронизированы по API.`, nodes: ['alfabroker', 'partner'], paths: ['path-api-4'], feeShown: feeRub, balance: netRub }
     ];
   }
 
-  // ---------- Render SVG Diagram (adapts cleanly to Neo / Satin / Bento + 5 Palettes + Monochrome Linear Icons) ----------
+  // ---------- Helper: Clone Scheme into a New Custom Scheme with Edits (Current Scheme Untouched) ----------
+  function createNewSchemeFromEdits(baseScheme, eff, editsObj, nodeEditPatch) {
+    const all = getAllSchemes();
+    const nextNum = all.length + 1;
+    const id = 'custom_' + Date.now();
+    const code = 'S' + String(nextNum).padStart(2, '0');
+    const copy = JSON.parse(JSON.stringify(baseScheme));
+    copy.id = id;
+    copy.code = code;
+    copy.group = 'custom';
+    copy.isCustom = true;
+
+    const newTitle = (editsObj && editsObj.title) ? editsObj.title : (eff.title + ' (копия)');
+    const newShort = (editsObj && editsObj.shortTitle) ? editsObj.shortTitle : (newTitle.length > 34 ? newTitle.slice(0, 32) + '…' : newTitle);
+    copy.title = newTitle;
+    copy.shortTitle = newShort;
+    copy.summary = (editsObj && editsObj.summary !== undefined) ? editsObj.summary : eff.summary;
+    copy.jurisdictions = (editsObj && Array.isArray(editsObj.jurisdictions) && editsObj.jurisdictions.length) ? editsObj.jurisdictions : eff.jurisdictions.slice();
+    copy.actualStatus = (editsObj && editsObj.actualStatus) ? editsObj.actualStatus : eff.actualStatus;
+    copy.decision = (editsObj && editsObj.decision) ? editsObj.decision : eff.decision;
+    copy.unconfirmedLinks = (editsObj && editsObj.isHypothesis !== undefined) ? Boolean(editsObj.isHypothesis) : eff.isHypothesis;
+    if (editsObj && editsObj.legalBasis) {
+      copy.legal = [editsObj.legalBasis].concat((copy.legal || []).slice(1));
+    }
+    copy.customFeeItems = JSON.parse(JSON.stringify(eff.feeItems));
+    copy.customTimeline = Object.assign({}, eff.timeline, editsObj && editsObj.timelineSummary ? { summary: editsObj.timelineSummary } : {});
+
+    if (!store.customSchemes) store.customSchemes = [];
+    store.customSchemes.push(copy);
+
+    // Carry over node overrides + optional new node patch to the new scheme ONLY
+    const mergedNodeOvs = JSON.parse(JSON.stringify(eff.nodeOverrides || {}));
+    if (nodeEditPatch && nodeEditPatch.nodeId) {
+      mergedNodeOvs[nodeEditPatch.nodeId] = Object.assign({}, mergedNodeOvs[nodeEditPatch.nodeId] || {}, nodeEditPatch.patch);
+    }
+    store.overrides[id] = {
+      isHypothesis: copy.unconfirmedLinks,
+      legalBasis: (editsObj && editsObj.legalBasis) || eff.legalBasis,
+      nodeOverrides: mergedNodeOvs,
+      econ: JSON.parse(JSON.stringify(eff.econ))
+    };
+
+    store.activeSchemeId = id;
+    ui.variantIdx = 0;
+    ui.schemeEditOpen = false;
+    ui.nodeEditMode = false;
+    ui.focusedNode = null;
+    saveStore();
+    return copy;
+  }
+
+  // ---------- Render Uniform Card Helper (SVG) ----------
+  function renderUniformNodeCard(node, x, y, w, h, opts) {
+    const o = opts || {};
+    const focusedClass = ui.focusedNode === node.id ? 'focused' : '';
+    const extraCls = [o.extraCls || '', focusedClass].filter(Boolean).join(' ');
+    const accent = o.accent || 'var(--primary)';
+    const typeJur = `${node.type} · ${node.jurisdiction}`.toUpperCase();
+    const footH = 26;
+    const footY = y + h - footH;
+    const textW = w - 32;
+    return `
+      <g class="node-group ${extraCls}" data-node="${node.id}" ${o.nodeFilter || ''}>
+        <rect class="node-rect" x="${x}" y="${y}" width="${w}" height="${h}" rx="16" />
+        <!-- Row 1: (Icon) TYPE · JURISDICTION -->
+        ${svgIco(node.icon, x + 14, y + 12, accent, 13)}
+        <text x="${x + 33}" y="${y + 23}" fill="${accent}" font-size="10.5" font-weight="700" letter-spacing="0.04em" data-max-w="${w - 46}">${esc(typeJur)}</text>
+        <!-- Row 2: Title / Entity Name -->
+        <text class="svg-heading" x="${x + 16}" y="${y + 47}" fill="var(--heading)" font-size="14" font-weight="700" data-max-w="${textW}">${esc(node.title)}</text>
+        <!-- Row 3: Function in Route & Method -->
+        <text x="${x + 16}" y="${y + 66}" fill="var(--text-muted)" font-size="11.5" data-max-w="${textW}">${esc(node.routeFunction)}</text>
+        <text x="${x + 16}" y="${y + 83}" fill="var(--text-soft)" font-size="11" data-max-w="${textW}">${esc(node.method)}</text>
+        <!-- Row 4: Uniform Legal Basis Strip -->
+        <line x1="${x + 12}" y1="${footY}" x2="${x + w - 12}" y2="${footY}" stroke="var(--border)" stroke-opacity="0.7" />
+        <text x="${x + 16}" y="${footY + 17}" fill="var(--text-muted)" font-size="10.5" font-weight="600" data-max-w="${textW}">Основание: ${esc(node.legalBasis)}</text>
+      </g>
+    `;
+  }
+
+  // ---------- Render Compact Flow Pin (Tooltip trigger) OR Full Label ----------
+  function renderFlowPin(cfg) {
+    // cfg: { x, y, w, h, kind, shortLabel, title, sub, route, pillFilter, isFull, fullW, fullH, fullLine2, isWarn }
+    const dataAttrs = `data-tip-kind="${esc(cfg.kind)}" data-tip-title="${esc(cfg.title)}" data-tip-sub="${esc(cfg.sub || '')}" data-tip-route="${esc(cfg.route || '')}"`;
+    const cx = cfg.x, cy = cfg.y;
+
+    if (!cfg.isFull) {
+      const w = cfg.w || 52, h = cfg.h || 22;
+      const rx0 = cx - w / 2, ry0 = cy - h / 2;
+      if (cfg.kind === 'contract' || cfg.kind === 'warn') {
+        const col = cfg.kind === 'warn' ? 'var(--rose)' : 'var(--violet)';
+        const brd = cfg.kind === 'warn' ? 'var(--rose-border)' : 'var(--violet-border)';
+        return `
+          <g class="flow-pin" ${dataAttrs} ${cfg.pillFilter || ''}>
+            <rect class="pin-bg" x="${rx0}" y="${ry0}" width="${w}" height="${h}" rx="4" fill="var(--node-bg)" stroke="${brd}" stroke-width="1.15" />
+            <rect x="${rx0}" y="${ry0}" width="3.5" height="${h}" rx="1" fill="${col}" />
+            <text x="${cx + 2}" y="${cy + 4}" text-anchor="middle" fill="${col}" font-size="10.2" font-weight="700">${esc(cfg.shortLabel)}</text>
+          </g>
+        `;
+      }
+      if (cfg.kind === 'api' || cfg.kind === 'kycapi') {
+        const rightTxt = String(cfg.shortLabel || 'API').replace(/^KYC\s*[·→|]\s*/i, '').trim() || 'API';
+        return `
+          <g class="flow-pin" ${dataAttrs}>
+            <rect class="pin-bg" x="${rx0}" y="${ry0}" width="${w}" height="${h}" rx="5" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="${cfg.kind === 'kycapi' ? 'none' : '3.5 2'}" stroke-width="1.05" />
+            ${cfg.kind === 'kycapi' ? `<rect x="${rx0 + 2.5}" y="${ry0 + 2.5}" width="28" height="${h - 5}" rx="3" fill="var(--api-color)" /><text x="${rx0 + 16.5}" y="${cy + 3.5}" text-anchor="middle" fill="#ffffff" font-size="8.8" font-weight="700" style="font-family:var(--font-mono);">KYC</text><text x="${rx0 + 32 + (w - 34) / 2}" y="${cy + 3.5}" text-anchor="middle" fill="var(--api-color)" font-size="9.5" font-weight="700" style="font-family:var(--font-mono);">${esc(rightTxt)}</text>` : `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" fill="var(--api-color)" font-size="9.8" font-weight="700" style="font-family:var(--font-mono);">${esc(cfg.shortLabel)}</text>`}
+          </g>
+        `;
+      }
+      // money pill (clean minimal chip in system palette)
+      return `
+        <g class="flow-pin" ${dataAttrs} ${cfg.pillFilter || ''}>
+          <rect class="pin-bg" x="${rx0}" y="${ry0}" width="${w}" height="${h}" rx="11" fill="var(--node-bg)" stroke="var(--emerald-border)" stroke-width="1.15" />
+          <text x="${cx}" y="${cy + 3.8}" text-anchor="middle" fill="var(--emerald)" font-size="10.5" font-weight="700">${esc(cfg.shortLabel)}</text>
+        </g>
+      `;
+    }
+
+    // Expanded Full Label Mode (optional toggle in Layer Filter)
+    const fw = cfg.fullW || 176, fh = cfg.fullH || (cfg.fullLine2 ? 40 : 26);
+    const fx = cx - fw / 2, fy = cy - fh / 2;
+    if (cfg.kind === 'contract' || cfg.kind === 'warn') {
+      const col = cfg.kind === 'warn' ? 'var(--rose)' : 'var(--violet)';
+      const brd = cfg.kind === 'warn' ? 'var(--rose-border)' : 'var(--violet-border)';
+      return `
+        <g class="flow-pin" ${dataAttrs} ${cfg.pillFilter || ''}>
+          <rect class="pin-bg" x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="4" fill="var(--node-bg)" stroke="${brd}" stroke-width="1.2" />
+          <rect x="${fx}" y="${fy}" width="4" height="${fh}" rx="1" fill="${col}" />
+          <text x="${cx + 2}" y="${cy + 4}" text-anchor="middle" fill="${col}" font-size="10.8" font-weight="700" data-max-w="${fw - 18}">${esc(cfg.title)}</text>
+        </g>
+      `;
+    }
+    if (cfg.kind === 'api' || cfg.kind === 'kycapi') {
+      return `
+        <g class="flow-pin" ${dataAttrs}>
+          <rect class="pin-bg" x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="6" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="4 2.5" stroke-width="1.1" />
+          <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--api-color)" font-size="10.5" font-weight="600" style="font-family:var(--font-mono);" data-max-w="${fw - 16}">${esc(cfg.title)}</text>
+        </g>
+      `;
+    }
+    return `
+      <g class="flow-pin" ${dataAttrs} ${cfg.pillFilter || ''}>
+        <rect class="pin-bg" x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="14" fill="var(--node-bg)" stroke="var(--emerald-border)" stroke-width="1.2" />
+        ${cfg.fullLine2
+          ? `<text x="${cx}" y="${fy + 16}" text-anchor="middle" fill="var(--emerald)" font-size="11.2" font-weight="700" data-max-w="${fw - 16}">${esc(cfg.title)}</text><text x="${cx}" y="${fy + 31}" text-anchor="middle" fill="var(--text-muted)" font-size="10.4" data-max-w="${fw - 16}">${esc(cfg.fullLine2)}</text>`
+          : `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--emerald)" font-size="11.2" font-weight="700" data-max-w="${fw - 16}">${esc(cfg.title)}</text>`}
+      </g>
+    `;
+  }
+
+  // ---------- Render SVG Diagram (AlfaBroker in KR + Direct to Client KR Account + ESB Transit + Optional ООО «Мост» in RF + Color-Coded Jurisdictions) ----------
   function renderSvgHtml(scheme, variant, nodes, calc, idPrefix) {
     const p = idPrefix || 'sc';
+    const eff = getEffective(scheme);
     const isOut = ui.direction === 'out';
+    const isWithMost = ui.mostMode === 'with';
     const isNeo = store.style === 'neo';
-    const sh = (SVG_SHADOWS[store.palette] || SVG_SHADOWS.ice)[store.theme] || SVG_SHADOWS.ice.light;
+    const sh = (SVG_SHADOWS[store.palette] || SVG_SHADOWS.ceramic)[store.theme] || SVG_SHADOWS.ceramic.light;
     const nodeFilter = isNeo ? `filter="url(#${p}_neoOut)"` : `filter="url(#${p}_softCard)"`;
     const pillFilter = isNeo ? `filter="url(#${p}_neoPill)"` : '';
     const crossText = isOut ? scheme.crossLabelOut : scheme.crossLabel;
     const m1End = isOut ? `marker-start="url(#${p}_arrowGreen)"` : `marker-end="url(#${p}_arrowGreen)"`;
     const m2End = isOut ? `marker-start="url(#${p}_arrowGreen)"` : `marker-end="url(#${p}_arrowGreen)"`;
     const m3End = isOut ? `marker-start="url(#${p}_arrowGreen)"` : `marker-end="url(#${p}_arrowGreen)"`;
-    const warnClass = scheme.unconfirmedLinks ? 'warn-node' : '';
+    const isHyp = eff.isHypothesis;
+    const warnClass = isHyp ? 'warn-node' : '';
+    const hasFocus = Boolean(ui.focusedNode) && p === 'sc';
+    const isFull = Boolean(ui.showFlowLabels);
+    const lnkCls = (arr) => {
+      if (!hasFocus) return 'flow-link-group';
+      return 'flow-link-group' + (arr.includes(ui.focusedNode) ? ' focused-link' : '');
+    };
+    const rArrow = isOut ? ' ← ' : ' → ';
+
+    // Dynamic vertical position of Client RF: centered cleanly when Broker-only, top when ООО «Мост» is shown below
+    const cY = isWithMost ? 54 : 112;
+    const cH = isWithMost ? 122 : 128;
+    const m1Path = isWithMost
+      ? 'M 272 114 C 330 114, 354 152, 404 152'
+      : 'M 272 174 C 330 174, 354 164, 404 164';
+    const m1PinY = isWithMost ? 132 : 168;
 
     return `
-      <svg id="${p === 'sc' ? 'schemeSvg' : p + 'Svg'}" class="flow-svg" viewBox="0 0 1240 470" xmlns="http://www.w3.org/2000/svg">
+      <svg id="${p === 'sc' ? 'schemeSvg' : p + 'Svg'}" class="flow-svg ${hasFocus ? 'has-focus' : ''}" viewBox="0 0 1240 492" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <filter id="${p}_neoOut" x="-15%" y="-15%" width="130%" height="130%">
             <feDropShadow dx="5" dy="5" stdDeviation="4.8" flood-color="${sh.dk}" flood-opacity="0.86" />
@@ -602,147 +1092,176 @@
           <marker id="${p}_arrowGreen" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--emerald)" /></marker>
           <marker id="${p}_arrowBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--api-color)" /></marker>
           <marker id="${p}_arrowAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--amber)" /></marker>
+          <marker id="${p}_arrowViolet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--violet)" /></marker>
           <marker id="${p}_arrowRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--rose)" /></marker>
         </defs>
 
-        <!-- Jurisdiction Zones -->
-        <rect x="14" y="14" width="726" height="442" rx="18" fill="var(--zone-bg)" stroke="var(--border)" stroke-dasharray="5 5" />
-        <text x="32" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="686">${esc(cleanText(scheme.leftZone))}</text>
+        <!-- Clickable background to clear node focus -->
+        <rect class="svg-bg-clear" x="0" y="0" width="1240" height="492" fill="transparent" />
 
-        <rect x="756" y="14" width="470" height="442" rx="18" fill="var(--zone-bg)" stroke="var(--border)" stroke-dasharray="5 5" />
-        <text x="774" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="432">${esc(cleanText(scheme.rightZone))}</text>
+        <!-- Color-Coded Jurisdiction Contours (2x breathing room below headers) -->
+        <!-- Left Contour: RF (Warm Amber Header & Accent) -->
+        <rect class="svg-bg-clear" x="14" y="14" width="690" height="464" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--amber-border)'}" stroke-dasharray="5 5" />
+        <rect x="30" y="27" width="4" height="14" rx="2" fill="var(--amber)" />
+        <text x="41" y="38" fill="var(--amber)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="646">${esc(cleanText(scheme.leftZone))}</text>
 
-        <!-- Border Badge -->
-        <g ${pillFilter}>
-          <rect x="734" y="186" width="136" height="27" rx="13.5" fill="var(--node-bg)" stroke="${scheme.unconfirmedLinks ? 'var(--amber)' : 'var(--primary-border)'}" />
-          <text x="802" y="204" text-anchor="middle" fill="${scheme.unconfirmedLinks ? 'var(--amber)' : 'var(--primary)'}" font-size="11.5" font-weight="700" data-max-w="122">${esc(cleanText(crossText))}</text>
-        </g>
+        <!-- Right Contour: Kyrgyzstan / Target Jurisdiction (Primary/Nephrite Header & Accent) -->
+        <rect class="svg-bg-clear" x="724" y="14" width="502" height="464" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--primary-border)'}" stroke-dasharray="5 5" />
+        <rect x="740" y="27" width="4" height="14" rx="2" fill="var(--primary)" />
+        <text x="751" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="458">${esc(cleanText(scheme.rightZone))}</text>
 
-        <!-- Contract / Unconfirmed Layer -->
-        <g data-flow-layer="contract" style="opacity:${ui.layers.contract ? '1' : '0.08'}">
-          <path id="path-unconf-1" class="flow-path ${scheme.unconfirmedLinks ? 'unconfirmed' : 'contract'}" d="M 581 94 C 581 58, 720 40, 886 58" ${scheme.unconfirmedLinks ? `marker-end="url(#${p}_arrowRose)"` : ''} />
-          <g ${pillFilter}>
-            <rect x="520" y="45" width="186" height="25" rx="12.5" fill="var(--node-bg)" stroke="${scheme.unconfirmedLinks ? 'var(--rose-border)' : 'var(--border)'}" />
-            <text x="613" y="61.5" text-anchor="middle" fill="${scheme.unconfirmedLinks ? 'var(--rose)' : 'var(--text-muted)'}" font-size="11" font-weight="700" data-max-w="170">${scheme.unconfirmedLinks ? 'Требует проверки' : 'Договорной контур'}</text>
+        <!-- Diagram Content shifted +14px down (2x gap below headers) -->
+        <g transform="translate(0, 14)">
+
+        <!-- LAYER 1: DOCUMENTS / CONTRACTS -->
+        <g data-flow-layer="contract" style="opacity:${ui.layers.contract ? '1' : '0.07'}">
+          <g class="${lnkCls(['partner', 'client_kr'])}">
+            <path id="path-unconf-1" class="flow-path ${isHyp ? 'unconfirmed' : 'contract'}" d="M 546 100 C 546 58, 690 42, 836 66" ${isHyp ? `marker-end="url(#${p}_arrowRose)"` : `marker-end="url(#${p}_arrowViolet)"`} />
+            ${renderFlowPin({
+              x: 682, y: 56, w: isHyp ? 74 : 58, h: 22,
+              kind: isHyp ? 'warn' : 'contract',
+              shortLabel: isHyp ? 'Гипотеза' : 'Договор',
+              title: isHyp ? 'Гипотеза: договорной контур не подтверждён' : 'Договорной контур / корсчёт',
+              sub: isHyp ? 'Требуется подтверждение прямых рельсов и условий с банками.' : eff.legalBasis,
+              route: `${nodes.partner.title} ↔ ${nodes.client_kr.title}`,
+              pillFilter, isFull, fullW: 214, fullH: 26
+            })}
           </g>
         </g>
 
-        <!-- API / KYC Layer -->
-        <g data-flow-layer="api" style="opacity:${ui.layers.api ? '1' : '0.08'}">
-          <path id="path-api-1" class="flow-path api" d="M 140 150 L 140 276" marker-end="url(#${p}_arrowBlue)" />
-          <g ${pillFilter}>
-            <rect x="28" y="199" width="224" height="28" rx="14" fill="var(--node-bg)" stroke="${isNeo ? 'none' : 'var(--border)'}" />
-            <text x="140" y="217" text-anchor="middle" fill="var(--api-color)" font-size="11.5" font-weight="600" data-max-w="204">1. Заявка + KYC (ФИО РФ = счёт)</text>
+        <!-- LAYER 2: KYC & API (Client passes KYC at Broker -> Broker sends KYC & data to BOTH RF Bank & KR Bank) -->
+        <g data-flow-layer="api" style="opacity:${ui.layers.api ? '1' : '0.07'}">
+          ${isWithMost ? `
+            <!-- Client RF -> ООО «Мост» (UI/tech interface) -> ОсОО «АльфаБрокер» (KYC) -->
+            <g class="${lnkCls(['client_rf', 'most_node'])}">
+              <path id="path-api-1" class="flow-path api" d="M 150 176 L 150 272" marker-end="url(#${p}_arrowBlue)" />
+              ${renderFlowPin({
+                x: 150, y: 224, w: 68, h: 22,
+                kind: 'kycapi',
+                shortLabel: 'KYC · UI',
+                title: 'Заявка и документы KYC (через ООО «Мост»)',
+                sub: 'Клиент загружает данные через интерфейс ООО «Мост» для прохождения KYC у Брокера.',
+                route: `${nodes.client_rf.title} → ${nodes.most_node.title}`,
+                isFull, fullW: 210, fullH: 26
+              })}
+            </g>
+
+            <g class="${lnkCls(['most_node', 'alfabroker'])}">
+              <path id="path-api-2" class="flow-path api" d="M 150 398 L 150 424 Q 150 440, 170 440 L 1002 440 Q 1020 440, 1020 422 L 1020 408" marker-end="url(#${p}_arrowBlue)" />
+              ${renderFlowPin({
+                x: 560, y: 440, w: 94, h: 22,
+                kind: 'kycapi',
+                shortLabel: 'KYC · Брокер',
+                title: 'Прохождение KYC у Брокера',
+                sub: 'ООО «Мост» передаёт анкету и документы клиента в ОсОО «АльфаБрокер» для прохождения KYC.',
+                route: `${nodes.most_node.title} → ${nodes.alfabroker.title}`,
+                isFull, fullW: 230, fullH: 24
+              })}
+            </g>
+          ` : `
+            <!-- Direct: Client RF passes KYC directly at ОсОО «АльфаБрокер» (KR) -->
+            <g class="${lnkCls(['client_rf', 'alfabroker'])}">
+              <path id="path-api-direct" class="flow-path api" d="M 150 240 L 150 422 Q 150 438, 170 438 L 1002 438 Q 1020 438, 1020 420 L 1020 408" marker-end="url(#${p}_arrowBlue)" />
+              ${renderFlowPin({
+                x: 470, y: 438, w: 94, h: 22,
+                kind: 'kycapi',
+                shortLabel: 'KYC · Брокер',
+                title: 'Клиент проходит KYC у Брокера',
+                sub: 'Идентификация клиента (паспорт РФ, ИНН, сверка ФИО) проводится на стороне ОсОО «АльфаБрокер».',
+                route: `${nodes.client_rf.title} → ${nodes.alfabroker.title}`,
+                isFull, fullW: 234, fullH: 26
+              })}
+            </g>
+          `}
+
+          <!-- Broker -> RF Bank-Partner (transmits KYC package & order) -->
+          <g class="${lnkCls(['alfabroker', 'partner'])}">
+            <path id="path-api-4" class="flow-path api" d="M 836 344 C 756 344, 756 224, 688 224" marker-end="url(#${p}_arrowBlue)" />
+            ${renderFlowPin({
+              x: 758, y: 286, w: 68, h: 20,
+              kind: 'api',
+              shortLabel: 'KYC → РФ',
+              title: 'Брокер передаёт KYC и данные в банк РФ',
+              sub: 'ОсОО «АльфаБрокер» направляет верифицированный KYC-пакет, реквизиты и API-ордер банку-партнёру в РФ (115-ФЗ).',
+              route: `${nodes.alfabroker.title} → ${nodes.partner.title}`,
+              isFull, fullW: 206, fullH: 24
+            })}
           </g>
 
-          <path id="path-api-2" class="flow-path api" d="M 252 318 C 334 318, 370 230, 442 220" marker-end="url(#${p}_arrowBlue)" />
-          <g ${pillFilter}>
-            <rect x="258" y="252" width="182" height="28" rx="14" fill="var(--node-bg)" stroke="${isNeo ? 'none' : 'var(--border)'}" />
-            <text x="349" y="270" text-anchor="middle" fill="var(--api-color)" font-size="11.5" font-weight="600" data-max-w="164">API-ордер + KYC-пакет</text>
-          </g>
-
-          <path id="path-api-3" class="flow-path api" d="M 446 250 C 386 294, 344 358, 256 358" marker-end="url(#${p}_arrowBlue)" />
-          <g ${pillFilter}>
-            <rect x="260" y="362" width="178" height="28" rx="14" fill="var(--node-bg)" stroke="${isNeo ? 'none' : 'var(--border)'}" />
-            <text x="349" y="380" text-anchor="middle" fill="var(--api-color)" font-size="11.5" font-weight="600" data-max-w="160">Webhook: статус и реестр</text>
-          </g>
-
-          <path id="path-api-4" class="flow-path api" d="M 1048 388 L 1048 418 Q 1048 428, 1036 428 L 160 428 Q 140 428, 140 408 L 140 402" marker-end="url(#${p}_arrowBlue)" />
-          <g ${pillFilter}>
-            <rect x="492" y="413" width="286" height="28" rx="14" fill="var(--node-bg)" stroke="${isNeo ? 'none' : 'var(--border)'}" />
-            <text x="635" y="431" text-anchor="middle" fill="var(--api-color)" font-size="11.5" font-weight="600" data-max-w="266">6. Подтверждение статуса и сверка (API)</text>
+          <!-- Broker -> KR Bank (transmits KYC & client confirmation) -->
+          <g class="${lnkCls(['alfabroker', 'client_kr'])}">
+            <path id="path-api-kr" class="flow-path api" d="M 920 276 L 920 190" marker-end="url(#${p}_arrowBlue)" />
+            ${renderFlowPin({
+              x: 920, y: 232, w: 68, h: 20,
+              kind: 'api',
+              shortLabel: 'KYC → КР',
+              title: 'Брокер передаёт KYC и данные в банк КР',
+              sub: 'ОсОО «АльфаБрокер» передаёт данные KYC и подтверждение клиента банку-получателю в КР для транзита.',
+              route: `${nodes.alfabroker.title} → ${nodes.client_kr.title}`,
+              isFull, fullW: 196, fullH: 24
+            })}
           </g>
         </g>
 
-        <!-- Money Layer -->
-        <g data-flow-layer="money" style="opacity:${ui.layers.money ? '1' : '0.08'}">
-          <path id="path-money-1" class="flow-path money" d="M 252 102 C 318 102, 366 146, 442 146" ${m1End} />
-          <g ${pillFilter}>
-            <rect x="258" y="54" width="182" height="43" rx="14" fill="var(--node-bg)" stroke="${isNeo ? 'none' : 'var(--border)'}" />
-            <text x="349" y="72" text-anchor="middle" fill="var(--emerald)" font-size="11.5" font-weight="700" data-max-w="164">${esc(cleanText(isOut ? 'Выплата RUB в РФ' : variant.railInTitle))}</text>
-            <text x="349" y="89" text-anchor="middle" fill="var(--text-muted)" font-size="11" data-max-w="164">${esc(cleanText(variant.railInSub))}</text>
+        <!-- LAYER 3: MONEY FLOW (Client RF -> RF Partner -> DIRECT to Client KR Account -> TRANSIT to AlfaBroker KR) -->
+        <g data-flow-layer="money" style="opacity:${ui.layers.money ? '1' : '0.07'}">
+          <g class="${lnkCls(['client_rf', 'partner'])}">
+            <path id="path-money-1" class="flow-path money" d="${m1Path}" ${m1End} />
+            ${renderFlowPin({
+              x: 340, y: m1PinY, w: 54, h: 22,
+              kind: 'money',
+              shortLabel: isOut ? '← RUB' : 'RUB ₽',
+              title: cleanText(isOut ? 'Выплата RUB в РФ' : variant.railInTitle),
+              sub: cleanText(variant.railInSub),
+              route: `${nodes.client_rf.title}${rArrow}${nodes.partner.title}`,
+              pillFilter, isFull, fullW: 164, fullH: 40, fullLine2: cleanText(variant.railInSub)
+            })}
           </g>
 
-          <path id="path-money-2" class="flow-path money" d="M 716 150 C 782 150, 818 114, 882 114" ${m2End} />
-          <g ${pillFilter}>
-            <rect x="720" y="47" width="162" height="44" rx="14" fill="var(--node-bg)" stroke="${isNeo ? 'none' : 'var(--border)'}" />
-            <text x="801" y="65" text-anchor="middle" fill="var(--emerald)" font-size="11.5" font-weight="700" data-max-w="146">${esc(cleanText(isOut ? 'Обратный RUB' : variant.railCrossTitle))}</text>
-            <text x="801" y="82" text-anchor="middle" fill="var(--text-muted)" font-size="11" data-max-w="146">${esc(cleanText(variant.railCrossSub))}</text>
+          <g class="${lnkCls(['partner', 'client_kr'])}">
+            <path id="path-money-2" class="flow-path money" d="M 684 152 C 742 152, 774 120, 832 120" ${m2End} />
+            ${renderFlowPin({
+              x: 758, y: 136, w: 72, h: 22,
+              kind: 'money',
+              shortLabel: cleanText(crossText).replace(/\s*\([^)]*\)/, ''),
+              title: cleanText(isOut ? 'Обратный перевод RUB в РФ' : 'Прямое зачисление на счёт клиента (КР)'),
+              sub: `${cleanText(variant.railCrossSub)} · RUB → RUB без FX-потерь`,
+              route: `${nodes.partner.title}${rArrow}${nodes.client_kr.title}`,
+              pillFilter, isFull, fullW: 170, fullH: 40, fullLine2: cleanText(variant.railCrossSub)
+            })}
           </g>
 
-          <path id="path-money-3" class="flow-path money" d="M 1048 174 L 1048 262" ${m3End} />
-          <g ${pillFilter}>
-            <rect x="944" y="207" width="208" height="28" rx="14" fill="var(--node-bg)" stroke="${isNeo ? 'none' : 'var(--border)'}" />
-            <text x="1048" y="225" text-anchor="middle" fill="var(--emerald)" font-size="11.5" font-weight="700" data-max-w="190">${isOut ? 'Списание RUB на возврат' : 'RUB → RUB (без FX-потерь)'}</text>
+          <g class="${lnkCls(['client_kr', 'alfabroker'])}">
+            <path id="path-money-3" class="flow-path money" d="M 1070 186 L 1070 272" ${m3End} />
+            ${renderFlowPin({
+              x: 1070, y: 232, w: 74, h: 22,
+              kind: 'money',
+              shortLabel: isOut ? '← Вывод' : 'Транзит',
+              title: isOut ? 'Вывод из Брокера на личный счёт в КР' : 'Транзит RUB в ОсОО «АльфаБрокер»',
+              sub: isOut ? 'Списание с брокерского счёта на личный счёт клиента в банке КР.' : 'Согласовано с ESB: деньги попадают на счёт клиента и транзитом зачисляются в Брокер (без FX).',
+              route: `${nodes.client_kr.title}${rArrow}${nodes.alfabroker.title}`,
+              pillFilter, isFull, fullW: 196, fullH: 26
+            })}
           </g>
         </g>
 
-        <!-- Fee Layer -->
-        <g data-flow-layer="fee" style="opacity:${ui.layers.fee ? '1' : '0.08'}">
-          <path id="path-fee-1" class="flow-path fee" d="M 581 266 L 581 312" marker-end="url(#${p}_arrowAmber)" />
-          <g ${pillFilter}>
-            <rect x="452" y="314" width="258" height="46" rx="15" fill="var(--node-bg)" stroke="var(--amber-border)" stroke-width="1.3" />
-            <text x="581" y="333" text-anchor="middle" fill="var(--amber)" font-size="12" font-weight="700" data-max-w="238">Себестоимость: ${fmt(calc.effectiveCostPct, 2)}%</text>
-            <text x="581" y="350" text-anchor="middle" fill="var(--text-muted)" font-size="11" data-max-w="238">${esc(fmtRub(calc.totalCostDay))}/д · ${esc(fmtRub(calc.totalCostMon))}/мес</text>
+        <!-- LAYER 4: FEES -->
+        <g data-flow-layer="fee" style="opacity:${ui.layers.fee ? '1' : '0.07'}">
+          <g class="${lnkCls(['partner'])}">
+            <path id="path-fee-1" class="flow-path fee" d="M 546 248 L 546 298" marker-end="url(#${p}_arrowAmber)" />
+            <g class="flow-pin" data-tip-kind="fee" data-tip-title="Себестоимость маршрута: ${fmt(calc.effectiveCostPct, 2)}%" data-tip-sub="${esc(fmtRub(calc.totalCostDay))}/день · ${esc(fmtRub(calc.totalCostMon))}/мес (${eff.econ.workDays} дн.) · ${esc(fmtRub(calc.totalCostYear))}/год" data-tip-route="Оборот: ${fmt(eff.econ.dailyVolMln)} млн ₽/д · ~${fmt(calc.txDay)} оп./д" ${pillFilter}>
+              <rect class="pin-bg" x="453" y="300" width="186" height="36" rx="18" fill="var(--node-bg)" stroke="var(--amber-border)" stroke-width="1.3" />
+              <text x="546" y="322" text-anchor="middle" fill="var(--amber)" font-size="11.5" font-weight="700" data-max-w="168">${fmt(calc.effectiveCostPct, 2)}% · ${esc(fmtRub(calc.totalCostDay))}/д</text>
+            </g>
           </g>
         </g>
 
-        <!-- Node 1: Client RF -->
-        <g class="node-group" data-node="client_rf" ${nodeFilter}>
-          <rect class="node-rect" x="28" y="54" width="224" height="96" rx="16" />
-          ${svgIco(nodes.client_rf.icon, 42, 66, 'var(--primary)', 13)}
-          <text x="61" y="77" fill="var(--primary)" font-size="11" font-weight="700" data-max-w="176">${esc(nodes.client_rf.badge)}</text>
-          <text class="svg-heading" x="44" y="100" fill="var(--heading)" font-size="14" font-weight="600" data-max-w="192">${esc(nodes.client_rf.title)}</text>
-          <text x="44" y="119" fill="var(--text-muted)" font-size="11.5" data-max-w="192">${esc(nodes.client_rf.line1)}</text>
-          <text x="44" y="136" fill="var(--text-soft)" font-size="11" data-max-w="192">${esc(nodes.client_rf.line2)}</text>
-        </g>
-
-        <!-- Node 2: Platform / MOST -->
-        <g class="node-group" data-node="platform" ${nodeFilter}>
-          <rect class="node-rect" x="28" y="280" width="224" height="118" rx="16" />
-          ${svgIco(nodes.platform.icon, 42, 293, 'var(--amber)', 13)}
-          <text x="61" y="304" fill="var(--amber)" font-size="11" font-weight="700" data-max-w="176">${esc(nodes.platform.badge)}</text>
-          <text class="svg-heading" x="44" y="328" fill="var(--heading)" font-size="14" font-weight="600" data-max-w="192">${esc(nodes.platform.title)}</text>
-          <text x="44" y="347" fill="var(--text-muted)" font-size="11.5" data-max-w="192">${esc(nodes.platform.line1)}</text>
-          <text x="44" y="364" fill="var(--text-muted)" font-size="11.5" data-max-w="192">${esc(nodes.platform.line2)}</text>
-          <text x="44" y="381" fill="var(--text-muted)" font-size="11.5" data-max-w="192">${esc(nodes.platform.line3)}</text>
-        </g>
-
-        <!-- Node 3: Central Partner -->
-        <g class="node-group partner-node ${warnClass}" data-node="partner" ${nodeFilter}>
-          <rect class="node-rect" x="446" y="94" width="270" height="172" rx="18" />
-          <rect x="460" y="106" width="242" height="25" rx="10" fill="var(--primary-soft)" />
-          ${svgIco(nodes.partner.icon, 470, 112, 'var(--primary)', 13)}
-          <text x="488" y="123" fill="var(--primary)" font-size="11" font-weight="700" data-max-w="204">${esc(nodes.partner.badge)}</text>
-          <text class="svg-heading" x="462" y="152" fill="var(--heading)" font-size="15" font-weight="600" data-max-w="238">${esc(nodes.partner.title)}</text>
-          <text x="462" y="169" fill="var(--text-muted)" font-size="11.5" data-max-w="238">${esc(nodes.partner.legal)}</text>
-          <line x1="462" y1="180" x2="700" y2="180" stroke="var(--border)" />
-          <text x="462" y="198" fill="var(--text-muted)" font-size="11.5" data-max-w="238">${esc(nodes.partner.bullets[0] || '')}</text>
-          <text x="462" y="215" fill="var(--text-muted)" font-size="11.5" data-max-w="238">${esc(nodes.partner.bullets[1] || '')}</text>
-          <text x="462" y="232" fill="var(--text-muted)" font-size="11.5" data-max-w="238">${esc(nodes.partner.bullets[2] || '')}</text>
-          <text x="462" y="250" fill="var(--amber)" font-size="11.5" font-weight="700" data-max-w="238">${esc(nodes.partner.bullets[3] || '')}</text>
-        </g>
-
-        <!-- Node 4: Target Bank -->
-        <g class="node-group ${warnClass}" data-node="target_bank" ${nodeFilter}>
-          <rect class="node-rect" x="886" y="54" width="324" height="120" rx="16" />
-          ${svgIco(nodes.target_bank.icon, 902, 66, 'var(--primary)', 13)}
-          <text x="921" y="77" fill="var(--primary)" font-size="11" font-weight="700" data-max-w="272">${esc(nodes.target_bank.badge)}</text>
-          <text class="svg-heading" x="902" y="101" fill="var(--heading)" font-size="14" font-weight="600" data-max-w="292">${esc(nodes.target_bank.title)}</text>
-          <text x="902" y="120" fill="var(--text-muted)" font-size="11.5" data-max-w="292">${esc(nodes.target_bank.line1)}</text>
-          <text x="902" y="137" fill="var(--text-muted)" font-size="11.5" data-max-w="292">${esc(nodes.target_bank.line2)}</text>
-          <text x="902" y="154" fill="var(--text-muted)" font-size="11.5" data-max-w="292">${esc(nodes.target_bank.line3)}</text>
-        </g>
-
-        <!-- Node 5: Destination Account -->
-        <g class="node-group" data-node="dest_account" ${nodeFilter}>
-          <rect class="node-rect" x="886" y="266" width="324" height="122" rx="16" />
-          ${svgIco(nodes.dest_account.icon, 902, 278, 'var(--primary)', 13)}
-          <text x="921" y="289" fill="var(--primary)" font-size="11" font-weight="700" data-max-w="272">${esc(nodes.dest_account.badge)}</text>
-          <text class="svg-heading" x="902" y="313" fill="var(--heading)" font-size="14" font-weight="600" data-max-w="292">${esc(nodes.dest_account.title)}</text>
-          <text x="902" y="332" fill="var(--text-muted)" font-size="11.5" data-max-w="292">${esc(nodes.dest_account.line1)}</text>
-          <text x="902" y="349" fill="var(--text-muted)" font-size="11.5" data-max-w="292">${esc(nodes.dest_account.line2)}</text>
-          <text x="902" y="367" fill="var(--primary)" font-size="11.5" font-weight="700" data-max-w="292">${esc(nodes.dest_account.line3)}</text>
+        <!-- UNIFORM PARTICIPANT CARDS (RF Contour Left | KR Contour Right) -->
+        ${renderUniformNodeCard(nodes.client_rf, 28, cY, 244, cH, { nodeFilter, accent: 'var(--amber)' })}
+        ${isWithMost ? renderUniformNodeCard(nodes.most_node, 28, 276, 244, 122, { nodeFilter, accent: 'var(--amber)' }) : ''}
+        ${renderUniformNodeCard(nodes.partner, 408, 100, 276, 148, { nodeFilter, accent: 'var(--amber)', extraCls: 'partner-node ' + warnClass })}
+        ${renderUniformNodeCard(nodes.client_kr, 836, 54, 368, 132, { nodeFilter, accent: 'var(--primary)', extraCls: warnClass })}
+        ${renderUniformNodeCard(nodes.alfabroker, 836, 276, 368, 130, { nodeFilter, accent: 'var(--primary)' })}
         </g>
       </svg>
     `;
@@ -782,7 +1301,27 @@
     return out;
   }
 
-  // ---------- Render Single Airy Full-Screen Scheme ----------
+  function getSchemeQuestionsList(scheme, variant, eff, nodes, calc) {
+    if (Array.isArray(eff.schemeQuestions)) return eff.schemeQuestions;
+    return buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).map(x => ({ id: x.id, q: x.q }));
+  }
+  function ensureEditableQuestions(scheme, variant, eff, nodes, calc) {
+    const ov = getOv(scheme.id);
+    if (!Array.isArray(ov.schemeQuestions)) {
+      ov.schemeQuestions = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).map(x => ({ id: x.id, q: x.q }));
+    }
+    return ov.schemeQuestions;
+  }
+  function computeAiAnswerForQuestion(qItem, scheme, variant, eff, nodes, calc) {
+    const std = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).find(x => x.id === qItem.id);
+    if (std) return std.auto;
+    if (STAGE2 && typeof STAGE2.answerConsultantQuestion === 'function') {
+      return STAGE2.answerConsultantQuestion(qItem.q, scheme, eff, calc, ui);
+    }
+    return `По схеме ${scheme.code} («${eff.title}»): ставка ${fmt(calc.effectiveCostPct, 2)}%, режим «${ui.mostMode === 'with' ? 'Мост' : 'Брокер'}», основание — ${eff.legalBasis}.`;
+  }
+
+  // ---------- Render Single Airy Full-Screen Scheme (Experiments UX) ----------
   function renderSingleView() {
     const scheme = getScheme(store.activeSchemeId);
     const eff = getEffective(scheme);
@@ -797,7 +1336,15 @@
     const tl = eff.timeline;
     const sumWeeks = (Number(tl.contractW) || 0) + (Number(tl.techW) || 0) + (Number(tl.pilotW) || 0);
     const liveSignals = buildLiveAiSignals(scheme, eff, calc);
-    const activeTab = (store.demoMode && ui.activeTab === 'ai') ? 'econ' : ui.activeTab;
+    const activeTab = (ui.activeTab && ui.activeTab !== 'timeline') ? ui.activeTab : 'econ';
+    const isInCmp = (store.compareIds || []).includes(scheme.id);
+    const openComm = getOpenUserCommentCount(scheme.id);
+    const activeLayersCount = ['money', 'api', 'fee', 'contract'].filter(k => ui.layers[k]).length;
+    const qList = getSchemeQuestionsList(scheme, variant, eff, nodes, calc);
+    const answeredQCount = qList.filter(item => {
+      const r = eff.autoQReplies[item.id];
+      return r && r.status === 'Принят';
+    }).length;
 
     const viewEl = document.getElementById('viewSingle');
     viewEl.innerHTML = `
@@ -810,60 +1357,178 @@
         </div>
       ` : ''}
 
-      <!-- Block 1: Refined Compact Theme-Colored Header -->
+      <!-- Block 1: Simplified Header with 2-Row Metrics & Icon Actions -->
       <div class="scheme-hero">
         <div class="hero-left">
           <div class="hero-kicker">
             <span>${esc(scheme.code)}</span>
             <span>·</span>
-            <span>${esc(scheme.jurisdictions.join(' → '))}</span>
-            ${scheme.unconfirmedLinks ? `<span style="color:var(--amber); display:inline-flex; align-items:center; gap:4px;">· ${ico('alert', 12)} Требует проверки</span>` : ''}
+            <span>${esc(eff.jurisdictions.join(' → '))}</span>
+            ${eff.isHypothesis ? `<span class="badge violet" style="padding:2px 8px; font-size:10.5px;">${ico('flask', 11)} Гипотеза</span>` : ''}
             ${ui.direction === 'out' ? `<span style="color:var(--amber);">· Обратный вывод</span>` : ''}
-            ${ui.mostMode === 'with' ? `<span style="color:var(--amber);">· С МОСТОМ</span>` : ''}
+            ${ui.mostMode === 'with' ? `<span style="color:var(--amber);">· Мост</span>` : `<span>· Брокер</span>`}
           </div>
-          <h1>${esc(scheme.title)}</h1>
-          <p class="scheme-summary">${esc(scheme.summary)}</p>
+          <h1>${esc(eff.title)}</h1>
+          <p class="scheme-summary">${esc(eff.summary)}</p>
         </div>
 
-        <div class="summary-strip">
-          <button class="stat-pill internal-only" id="pillStatus" title="Изменить статусы в настройках">
-            <span>Статус:</span>
-            <span class="sp-val">${esc(eff.actualStatus)}</span>
-          </button>
-          <button class="stat-pill accent-blue" id="pillTimeline" title="Редактировать сроки реализации">
-            ${ico('clock', 13)}
-            <span>Срок:</span>
-            <span class="sp-val mono">${esc(tl.summary || 'Не задан')}</span>
-          </button>
-          <button class="stat-pill ${calc.effectiveCostPct <= 0.32 ? 'accent-green' : 'accent-amber'}" id="pillFees" title="Редактировать и добавлять комиссии">
-            <span>Ставка:</span>
-            <span class="sp-val mono">${fmt(calc.effectiveCostPct, 2)}% · ${fmtRub(calc.totalCostDay)}/д</span>
-          </button>
-          <button class="btn sm icon internal-only ${eff.fav ? 'amber' : ''}" id="btnFavCurrent" title="В избранное">
-            ${ico('star', 14)}
-          </button>
-          <button class="btn sm ${(store.compareIds || []).includes(scheme.id) ? 'active-toggle' : ''}" id="btnCmpCurrent" title="Запомнить схему для сравнения">
-            ${(store.compareIds || []).includes(scheme.id) ? 'В сравнении' : '+ В сравнение'}
-          </button>
+        <div class="hero-right-col">
+          <!-- 2-Row Plain Text Status & Rate (no pills, no Timeline, rate in % only) -->
+          <div class="kpi-two-row">
+            <button class="kpi-mini ${eff.isHypothesis ? 'accent-violet' : ''}" id="pillStatus" title="Изменить статус">
+              <span class="km-top">Статус</span>
+              <span class="km-val">${esc(eff.isHypothesis ? 'Гипотеза' : eff.actualStatus)}</span>
+            </button>
+            <button class="kpi-mini ${calc.effectiveCostPct <= 0.32 ? 'accent-green' : 'accent-amber'}" id="pillFees" title="Редактировать комиссии">
+              <span class="km-top">Ставка</span>
+              <span class="km-val mono">${fmt(calc.effectiveCostPct, 2)}%</span>
+            </button>
+          </div>
+
+          <!-- Compact Icon Action Bar attached to the Scheme Card (Hypothesis moved to Settings) -->
+          <div class="card-icon-bar">
+            <button class="icon-action ${eff.fav ? 'is-fav' : ''}" id="btnFavCurrent" title="${eff.fav ? 'Убрать из избранного' : 'Добавить в избранное'}">
+              ${ico('star', 15)}
+            </button>
+            <button class="icon-action ${isInCmp ? 'is-cmp' : ''}" id="btnCmpCurrent" title="${isInCmp ? 'В сравнении (нажмите, чтобы убрать)' : 'Добавить к сравнению'}">
+              ${ico('compare', 15)}
+            </button>
+            <button class="icon-action ${ui.schemeEditOpen ? 'is-edit' : ''}" id="btnEditSchemeToggle" title="Редактировать схему или создать новую на её основе">
+              ${ico('edit', 15)}
+            </button>
+            <button class="icon-action" id="btnCardAutoQ" title="Вопросы по схеме (${answeredQCount}/${qList.length})">
+              ${ico('help', 15)}
+            </button>
+            <button class="icon-action" id="btnCardComments" title="Комментарии и доработки (${openComm})">
+              ${ico('message', 15)}${openComm ? `<span class="mono" style="font-size:11px;">${openComm}</span>` : ''}
+            </button>
+            <button class="icon-action" id="btnCardSettings" title="Настройки темы, палитры и статуса гипотезы">
+              ${ico('sliders', 15)}
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- Block 2: Hero Interactive SVG Stage -->
-      <section class="card">
+      ${ui.schemeEditOpen ? `
+        <!-- Inline Full Scheme Editor: Save Current OR Create New Scheme -->
+        <section class="scheme-editor-card" id="schemeEditorPanel">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+            <div>
+              <strong style="font-size:14.5px; color:var(--heading); display:flex; align-items:center; gap:7px;">${ico('edit', 15)} Редактирование схемы ${esc(scheme.code)}</strong>
+              <div style="font-size:12px; color:var(--text-muted);">Можно сохранить правки в этой схеме или создать новую копию — тогда текущая схема останется без изменений. После сохранения автоответы обновятся автоматически.</div>
+            </div>
+            <button class="btn sm ghost icon" id="btnCloseSchemeEditor" title="Закрыть редактор">${ico('x', 14)}</button>
+          </div>
+          <div class="editor-grid" style="margin-bottom:12px;">
+            <div class="editor-field">
+              <label>Название схемы</label>
+              <input id="edTitle" type="text" value="${esc(eff.title)}" />
+            </div>
+            <div class="editor-field">
+              <label>Юрисдикции (через запятую)</label>
+              <input id="edJurs" type="text" value="${esc(eff.jurisdictions.join(', '))}" />
+            </div>
+            <div class="editor-field" style="grid-column:1 / -1;">
+              <label>Краткая суть маршрута</label>
+              <textarea id="edSummary">${esc(eff.summary)}</textarea>
+            </div>
+            <div class="editor-field" style="grid-column:1 / -1;">
+              <label>Правовое основание маршрута</label>
+              <input id="edLegalBasis" type="text" value="${esc(eff.legalBasis)}" />
+            </div>
+            <div class="editor-field">
+              <label>Фактический статус</label>
+              <select id="edActualStatus">
+                ${STATUS_OPTS.actualStatus.concat(['Гипотеза']).filter((v, i, a) => a.indexOf(v) === i).map(o => `<option ${o === eff.actualStatus ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="editor-field">
+              <label>Срок запуска (шапочно)</label>
+              <input id="edTimeline" type="text" value="${esc(tl.summary)}" />
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; border-top:1px solid var(--border);">
+            <label style="display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; color:var(--violet); cursor:pointer;">
+              <input type="checkbox" id="edIsHypothesis" ${eff.isHypothesis ? 'checked' : ''} />
+              Статус «Гипотеза» (пунктирный контур и пометка неподтверждённой схемы)
+            </label>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn sm primary" id="btnSaveSchemeEdits">${ico('check', 13)} Сохранить изменения</button>
+              <button type="button" class="btn sm amber" id="btnCreateSchemeFromEdits">${ico('plus', 13)} Создать новую схему</button>
+            </div>
+          </div>
+        </section>
+      ` : ''}
+
+      <!-- Block 2: Hero Interactive SVG Stage with Compact Direction, ООО «Мост» & Layer Filter -->
+      <section class="card" style="overflow:visible;">
         <div class="card-header">
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+          <div class="card-compact-controls">
             ${scheme.variants.length > 1 ? `
               <div class="segmented" id="variantSwitcher">
                 ${scheme.variants.map((v, i) => `<button class="seg-btn ${i === ui.variantIdx ? 'active' : ''}" data-v="${i}">${esc(cleanText(v.label))}</button>`).join('')}
               </div>
             ` : `<span style="font-size:13.5px; font-weight:600; color:var(--heading);">${esc(cleanText(variant.label))}</span>`}
-            <button class="btn sm ghost" id="btnQuickMode" title="Изменить Ввод/Вывод, МОСТ или слои в шторке Настройки">
-              ${ico(ui.direction === 'out' ? 'arrowUp' : 'arrowDown', 13)}
-              ${ui.direction === 'out' ? 'Вывод' : 'Ввод'} · ${ui.mostMode === 'with' ? 'С МОСТОМ' : 'Без МОСТА'}
-            </button>
+
+            <!-- Compact Direction Switcher right in the Card -->
+            <div class="mini-seg" id="cardDirSwitch" title="Направление перевода">
+              <button type="button" class="mini-seg-btn ${ui.direction === 'in' ? 'active' : ''}" data-cdir="in">${ico('arrowDown', 12)} Ввод</button>
+              <button type="button" class="mini-seg-btn ${ui.direction === 'out' ? 'active-amber' : ''}" data-cdir="out">${ico('arrowUp', 12)} Вывод</button>
+            </div>
+
+            <!-- Compact Broker / Most Switcher + Type Selector right in the Card -->
+            <div class="mini-seg" id="cardMostSwitch" title="Режим работы: Брокер или Мост">
+              <button type="button" class="mini-seg-btn ${ui.mostMode === 'without' ? 'active' : ''}" data-cmost="without">Брокер</button>
+              <button type="button" class="mini-seg-btn ${ui.mostMode === 'with' ? 'active-amber' : ''}" data-cmost="with">${ico('bridge', 12)} Мост</button>
+            </div>
+
+            ${ui.mostMode === 'with' ? `
+              <select id="cardMostPreset" class="most-type-select" title="Тип и юрисдикция ООО «Мост»">
+                ${MOST_PRESETS.map(mp => `<option value="${mp.id}" ${mp.id === ui.mostPreset ? 'selected' : ''}>${esc(mp.label)}</option>`).join('')}
+              </select>
+            ` : ''}
           </div>
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
-            <span style="font-size:12px; color:var(--text-soft);">Клик по узлу — карточка участника</span>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <!-- Inline Layer Filter right on the Canvas -->
+            <div class="filter-anchor">
+              <button class="btn sm ${ui.layerFilterOpen || activeLayersCount < 4 ? 'active-toggle' : ''}" id="btnLayerFilter">
+                ${ico('filter', 13)} Слои (${activeLayersCount}/4)
+              </button>
+              ${ui.layerFilterOpen ? `
+                <div class="layer-filter-panel" id="layerFilterPanel">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:9px;">
+                    <strong style="font-size:12px; color:var(--heading); text-transform:uppercase; letter-spacing:0.04em;">Фильтр слоёв схемы</strong>
+                    <button class="btn sm ghost icon" id="btnCloseLayerFilter">${ico('x', 13)}</button>
+                  </div>
+                  <div class="layer-filter-grid">
+                    <button type="button" class="lf-item ${ui.layers.money ? 'active' : ''}" data-flayer="money">
+                      <span>Контрагенты и деньги (RUB)</span>
+                      <span class="lf-badge-sample money">Поток</span>
+                    </button>
+                    <button type="button" class="lf-item ${ui.layers.contract ? 'active' : ''}" data-flayer="contract">
+                      <span>Документы и договоры</span>
+                      <span class="lf-badge-sample contract">Док.</span>
+                    </button>
+                    <button type="button" class="lf-item ${ui.layers.api ? 'active' : ''}" data-flayer="api">
+                      <span>KYC и API (тех. обмен)</span>
+                      <span class="lf-badge-sample api">KYC·API</span>
+                    </button>
+                    <button type="button" class="lf-item ${ui.layers.fee ? 'active' : ''}" data-flayer="fee">
+                      <span>Комиссии и себестоимость</span>
+                      <span class="lf-badge-sample fee">0,30%</span>
+                    </button>
+                  </div>
+                  <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:11.5px; color:var(--text-muted); font-weight:600;">Подписи на стрелках</span>
+                    <div class="mini-seg" id="flowLabelsMode">
+                      <button type="button" class="mini-seg-btn ${!ui.showFlowLabels ? 'active' : ''}" data-flmode="tip">Тултипы</button>
+                      <button type="button" class="mini-seg-btn ${ui.showFlowLabels ? 'active' : ''}" data-flmode="full">Все</button>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
             <button class="btn sm ${ui.simExpanded ? 'active-toggle' : ''}" id="btnToggleSimPanel">
               ${ico(ui.simExpanded ? 'x' : 'play', 13)}
               ${ui.simExpanded ? 'Скрыть плеер' : 'Симуляция'}
@@ -872,8 +1537,15 @@
         </div>
 
         <div class="card-body">
-          <div class="svg-stage">
+          ${ui.focusedNode && nodes[ui.focusedNode] ? `
+            <div class="focus-banner">
+              <span>Фокус на узле: <strong>${esc(nodes[ui.focusedNode].title)}</strong> (${esc(nodes[ui.focusedNode].type)} · ${esc(nodes[ui.focusedNode].jurisdiction)}) — остальные узлы приглушены</span>
+              <button class="btn sm" id="btnClearFocus">Показать все узлы</button>
+            </div>
+          ` : ''}
+          <div class="svg-stage ${eff.isHypothesis ? 'is-hypothesis' : ''}" id="schemeSvgStage">
             ${renderSvgHtml(scheme, variant, nodes, calc)}
+            <div class="flow-tooltip" id="flowTooltip" aria-hidden="true"></div>
           </div>
 
           ${ui.simExpanded ? `
@@ -913,13 +1585,92 @@
         </div>
       </section>
 
-      <!-- Block 3: Clean 4-Tab Workspace -->
+      <!-- Block 3: Clean 4-Tab Workspace: Economics -> Details -> Questions -> AI Advisor -->
       <section class="card" id="workspaceTabsCard">
         <div class="tab-bar">
           <button class="tab-btn ${activeTab === 'econ' ? 'active' : ''}" data-tab="econ">${ico('coins', 14)} Экономика и комиссии</button>
-          <button class="tab-btn ${activeTab === 'timeline' ? 'active' : ''}" data-tab="timeline">${ico('clock', 14)} Сроки реализации (${esc(tl.summary)})</button>
-          <button class="tab-btn ${activeTab === 'details' ? 'active' : ''}" data-tab="details">${ico('file', 14)} Суть, юридика и техника</button>
-          <button class="tab-btn internal-only ${activeTab === 'ai' ? 'active' : ''}" data-tab="ai">${ico('sparkle', 14)} ИИ-советник</button>
+          <button class="tab-btn ${activeTab === 'details' ? 'active' : ''}" data-tab="details">${ico('file', 14)} Суть и юридика</button>
+          <button class="tab-btn ${activeTab === 'autoq' ? 'active' : ''}" data-tab="autoq">${ico('help', 14)} Вопросы (${answeredQCount}/${qList.length})</button>
+          <button class="tab-btn ${activeTab === 'ai' ? 'active' : ''}" data-tab="ai">${ico('sparkle', 14)} ИИ-советник</button>
+        </div>
+
+        <!-- TAB: Questions (Editable CRUD + On-Demand AI Query + Hide Textarea when Accepted) -->
+        <div class="tab-panel ${activeTab === 'autoq' ? 'active' : ''}" id="tab-autoq">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+            <div>
+              <strong style="font-size:14.5px; color:var(--heading);">Вопросы по схеме ${esc(scheme.code)}</strong>
+              <div style="font-size:12.5px; color:var(--text-muted);">Добавляйте, редактируйте и удаляйте вопросы. По любому вопросу можно запросить черновик ответа у ИИ; после статуса «Принят» поле ввода скрывается.</div>
+            </div>
+            <button type="button" class="btn primary sm" id="btnToggleAddSchemeQ">${ico('plus', 13)} Добавить вопрос</button>
+          </div>
+
+          ${ui.addingQOpen ? `
+            <form id="addSchemeQForm" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding:12px 14px; border-radius:12px; border:1px solid var(--primary-border); background:var(--surface-subtle);">
+              <input id="newSchemeQInput" class="fee-input" style="flex:1; min-width:240px;" placeholder="Введите формулировку нового вопроса по схеме..." required />
+              <button type="submit" class="btn primary sm">${ico('check', 13)} Добавить</button>
+              <button type="button" class="btn sm ghost" id="btnCancelAddSchemeQ">Отмена</button>
+            </form>
+          ` : ''}
+
+          <div class="autoq-list">
+            ${qList.length ? qList.map((item, idx) => {
+              const saved = eff.autoQReplies[item.id] || {};
+              const st = saved.status || 'Ожидает';
+              const isAccepted = st === 'Принят';
+              const stCls = isAccepted ? 'green' : (st === 'Уточнить' ? 'amber' : 'neutral');
+              const draftKey = `${scheme.id}:${item.id}`;
+              const aiDraft = ui.aiDrafts[draftKey];
+              const isEditingThis = ui.editingQId === item.id;
+              return `
+                <div class="autoq-card" data-aqid="${esc(item.id)}">
+                  <div class="autoq-head">
+                    ${isEditingThis ? `
+                      <div style="display:flex; flex:1; gap:6px; align-items:center; min-width:240px;">
+                        <input type="text" class="fee-input" data-aq-edit-inp="${esc(item.id)}" value="${esc(item.q)}" style="flex:1;" />
+                        <button type="button" class="btn sm primary" data-aq-edit-save="${esc(item.id)}">${ico('check', 12)}</button>
+                        <button type="button" class="btn sm ghost" data-aq-edit-cancel="${esc(item.id)}">${ico('x', 12)}</button>
+                      </div>
+                    ` : `
+                      <div class="autoq-q">${idx + 1}. ${esc(item.q)}</div>
+                    `}
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+                      <span class="badge ${stCls}" style="font-size:11px;">${esc(st)}</span>
+                      <select class="fee-select" style="width:118px; padding:4px 7px; font-size:12px;" data-aq-status="${esc(item.id)}" title="Статус вопроса">
+                        ${['Ожидает', 'Уточнить', 'Принят'].map(o => `<option ${o === st ? 'selected' : ''}>${o}</option>`).join('')}
+                      </select>
+                      ${!isAccepted ? `<button type="button" class="btn sm" data-aq-ask-ai="${esc(item.id)}" title="Запросить ответ у ИИ на основе текущей схемы">${ico('sparkle', 12)} Запросить у ИИ</button>` : ''}
+                      <button type="button" class="btn sm ghost icon" data-aq-edit="${esc(item.id)}" title="Редактировать вопрос">${ico('edit', 13)}</button>
+                      <button type="button" class="btn sm ghost icon" data-aq-del="${esc(item.id)}" title="Удалить вопрос">${ico('x', 13)}</button>
+                    </div>
+                  </div>
+
+                  ${aiDraft && !isAccepted ? `
+                    <div class="autoq-auto">
+                      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                        <span class="autoq-auto-tag" style="margin:0;">${ico('sparkle', 11)} Ответ ИИ по текущей схеме</span>
+                        <div style="display:flex; gap:6px;">
+                          <button type="button" class="btn sm primary" data-aq-use-ai="${esc(item.id)}">${ico('check', 12)} Принять ответ</button>
+                          <button type="button" class="btn sm ghost icon" data-aq-close-ai="${esc(item.id)}" title="Скрыть подсказку ИИ">${ico('x', 12)}</button>
+                        </div>
+                      </div>
+                      <div>${esc(aiDraft)}</div>
+                    </div>
+                  ` : ''}
+
+                  ${isAccepted ? `
+                    <div style="padding:9px 12px; border-radius:10px; background:var(--emerald-soft); border:1px solid var(--emerald-border); font-size:13px; color:var(--text); line-height:1.5;">
+                      ${saved.answer && saved.answer.trim() ? esc(saved.answer) : '<span style="color:var(--text-muted);">Ответ принят (без текста — смените статус на «Уточнить», чтобы дописать)</span>'}
+                    </div>
+                  ` : `
+                    <div class="autoq-reply-row">
+                      <textarea data-aq-text="${esc(item.id)}" placeholder="Введите ответ или уточнение...">${esc(saved.answer || '')}</textarea>
+                      <button type="button" class="btn sm primary" data-aq-accept-manual="${esc(item.id)}" title="Зафиксировать ответ и скрыть поле ввода">${ico('check', 12)} Принять</button>
+                    </div>
+                  `}
+                </div>
+              `;
+            }).join('') : `<div style="padding:18px; text-align:center; font-size:13px; color:var(--text-muted);">Вопросов пока нет — нажмите «Добавить вопрос» выше.</div>`}
+          </div>
         </div>
 
         <!-- TAB 1: Flexible Economics & Commissions -->
@@ -1101,8 +1852,8 @@
                 <button class="btn sm" id="btnOpenSchemeQuestions">Опросный лист →</button>
               </div>
               <ul>${scheme.questions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-              <p style="margin-top:10px; font-size:12.5px;"><strong>Без МОСТА:</strong> ${esc(scheme.roleMostWithout)}</p>
-              <p style="margin-top:4px; font-size:12.5px;"><strong>С МОСТОМ:</strong> ${esc(scheme.roleMostWith)}</p>
+              <p style="margin-top:10px; font-size:12.5px;"><strong>Брокер:</strong> ${esc(scheme.roleMostWithout)}</p>
+              <p style="margin-top:4px; font-size:12.5px;"><strong>Мост:</strong> ${esc(scheme.roleMostWith)}</p>
             </div>
           </div>
         </div>
@@ -1223,8 +1974,277 @@
         if (store.compareIds.length >= 6) store.compareIds.shift();
         store.compareIds.push(scheme.id);
       }
-      saveStore(); renderSingleView();
+      saveStore(); renderTopBarAndDrawer(); renderSingleView();
     });
+
+    const btnHyp = document.getElementById('btnHypCurrent');
+    if (btnHyp) btnHyp.addEventListener('click', () => {
+      ov.isHypothesis = !eff.isHypothesis;
+      if (ov.isHypothesis) ov.actualStatus = 'Гипотеза';
+      else if (ov.actualStatus === 'Гипотеза') ov.actualStatus = scheme.actualStatus;
+      saveStore(); renderAll();
+    });
+
+    const btnEditTog = document.getElementById('btnEditSchemeToggle');
+    if (btnEditTog) btnEditTog.addEventListener('click', () => {
+      ui.schemeEditOpen = !ui.schemeEditOpen;
+      renderSingleView();
+    });
+    const btnCloseEd = document.getElementById('btnCloseSchemeEditor');
+    if (btnCloseEd) btnCloseEd.addEventListener('click', () => {
+      ui.schemeEditOpen = false;
+      renderSingleView();
+    });
+
+    const collectSchemeEdits = () => {
+      const titleVal = (document.getElementById('edTitle').value || '').trim();
+      const jursVal = (document.getElementById('edJurs').value || '').split(',').map(s => s.trim()).filter(Boolean);
+      const sumVal = (document.getElementById('edSummary').value || '').trim();
+      const legVal = (document.getElementById('edLegalBasis').value || '').trim();
+      const actVal = document.getElementById('edActualStatus').value;
+      const tlVal = (document.getElementById('edTimeline').value || '').trim();
+      const hypVal = document.getElementById('edIsHypothesis').checked;
+      return {
+        title: titleVal || eff.title,
+        shortTitle: titleVal ? (titleVal.length > 34 ? titleVal.slice(0, 32) + '…' : titleVal) : eff.shortTitle,
+        jurisdictions: jursVal.length ? jursVal : eff.jurisdictions,
+        summary: sumVal,
+        legalBasis: legVal,
+        actualStatus: hypVal ? 'Гипотеза' : actVal,
+        timelineSummary: tlVal,
+        isHypothesis: hypVal
+      };
+    };
+
+    const applySaveSchemeEdits = () => {
+      const eObj = collectSchemeEdits();
+      ov.title = eObj.title;
+      ov.shortTitle = eObj.shortTitle;
+      ov.jurisdictions = eObj.jurisdictions;
+      ov.summary = eObj.summary;
+      ov.legalBasis = eObj.legalBasis;
+      ov.actualStatus = eObj.actualStatus;
+      ov.isHypothesis = eObj.isHypothesis;
+      if (eObj.timelineSummary) {
+        const tlObj = ensureEditableTimeline(scheme);
+        tlObj.summary = eObj.timelineSummary;
+      }
+      ui.schemeEditOpen = false;
+      ui.activeTab = 'autoq';
+      saveStore();
+      renderAll();
+      showSavedToast(`Сохранено: ${eObj.shortTitle}`);
+    };
+
+    const btnSaveEd = document.getElementById('btnSaveSchemeEdits');
+    if (btnSaveEd) btnSaveEd.addEventListener('click', applySaveSchemeEdits);
+    const edTitleInp = document.getElementById('edTitle');
+    if (edTitleInp) edTitleInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); applySaveSchemeEdits(); }
+    });
+
+    const btnCreateEd = document.getElementById('btnCreateSchemeFromEdits');
+    if (btnCreateEd) btnCreateEd.addEventListener('click', () => {
+      const eObj = collectSchemeEdits();
+      const created = createNewSchemeFromEdits(scheme, eff, eObj, null);
+      ui.activeTab = 'autoq';
+      renderAll();
+      showSavedToast(`Создана новая схема: ${created.code}`);
+    });
+
+    const btnCardAutoQ = document.getElementById('btnCardAutoQ');
+    if (btnCardAutoQ) btnCardAutoQ.addEventListener('click', () => {
+      ui.activeTab = 'autoq';
+      renderSingleView();
+      document.getElementById('workspaceTabsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    const btnCardComm = document.getElementById('btnCardComments');
+    if (btnCardComm) btnCardComm.addEventListener('click', () => openCommentsDrawer('Вся схема'));
+    const btnCardSet = document.getElementById('btnCardSettings');
+    if (btnCardSet) btnCardSet.addEventListener('click', openSettingsDrawer);
+
+    // Inline Layer Filter
+    const btnLF = document.getElementById('btnLayerFilter');
+    if (btnLF) btnLF.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ui.layerFilterOpen = !ui.layerFilterOpen;
+      renderSingleView();
+    });
+    const btnCloseLF = document.getElementById('btnCloseLayerFilter');
+    if (btnCloseLF) btnCloseLF.addEventListener('click', () => { ui.layerFilterOpen = false; renderSingleView(); });
+    document.querySelectorAll('[data-flayer]').forEach(b => b.addEventListener('click', () => {
+      ui.layers[b.dataset.flayer] = !ui.layers[b.dataset.flayer];
+      persistSchemePref();
+      renderSingleView();
+    }));
+    document.querySelectorAll('#flowLabelsMode [data-flmode]').forEach(b => b.addEventListener('click', () => {
+      ui.showFlowLabels = b.dataset.flmode === 'full';
+      renderSingleView();
+    }));
+
+    // Floating Design-System Tooltip on Flow Pins (hover or click)
+    const stageEl = document.getElementById('schemeSvgStage');
+    const tipEl = document.getElementById('flowTooltip');
+    if (stageEl && tipEl) {
+      const KIND_LABELS = {
+        money: 'Движение денег · RUB',
+        api: 'Технический обмен · API',
+        kycapi: 'KYC + API · Сверка',
+        contract: 'Документы и договоры',
+        warn: 'Гипотеза · Не подтверждено',
+        fee: 'Комиссия и экономика'
+      };
+      const showTip = (pinEl) => {
+        const kind = pinEl.dataset.tipKind || 'money';
+        const title = pinEl.dataset.tipTitle || '';
+        const sub = pinEl.dataset.tipSub || '';
+        const route = pinEl.dataset.tipRoute || '';
+        tipEl.innerHTML = `
+          <span class="ft-kicker ${esc(kind)}">${esc(KIND_LABELS[kind] || 'Поток')}</span>
+          <div class="ft-title">${esc(title)}</div>
+          ${sub ? `<div class="ft-sub">${esc(sub)}</div>` : ''}
+          ${route ? `<div class="ft-route">${esc(route)}</div>` : ''}
+        `;
+        const stRect = stageEl.getBoundingClientRect();
+        const pRect = pinEl.getBoundingClientRect();
+        let left = (pRect.left - stRect.left) + pRect.width / 2 + stageEl.scrollLeft;
+        const top = (pRect.top - stRect.top) + stageEl.scrollTop;
+        const minL = 155, maxL = Math.max(minL, stageEl.scrollWidth - 155);
+        left = Math.max(minL, Math.min(maxL, left));
+        const flip = top < 185;
+        tipEl.style.left = `${left}px`;
+        tipEl.style.top = `${flip ? (top + pRect.height) : top}px`;
+        tipEl.classList.toggle('flip-below', flip);
+        tipEl.classList.add('visible');
+        pinEl.classList.add('active-pin');
+      };
+      const hideTip = (pinEl) => {
+        tipEl.classList.remove('visible');
+        if (pinEl) pinEl.classList.remove('active-pin');
+      };
+      stageEl.querySelectorAll('.flow-pin').forEach(pin => {
+        pin.addEventListener('mouseenter', () => showTip(pin));
+        pin.addEventListener('mouseleave', () => hideTip(pin));
+        pin.addEventListener('click', (e) => { e.stopPropagation(); showTip(pin); });
+      });
+      stageEl.addEventListener('click', () => hideTip());
+    }
+
+    // Editable Questions Tab Interactions (Add / Edit / Delete / On-Demand AI / Accept hides textarea)
+    const qList = getSchemeQuestionsList(scheme, variant, eff, nodes, calc);
+    const ensureAutoQ = () => { if (!ov.autoQReplies) ov.autoQReplies = {}; return ov.autoQReplies; };
+
+    const btnTogAddQ = document.getElementById('btnToggleAddSchemeQ');
+    if (btnTogAddQ) btnTogAddQ.addEventListener('click', () => {
+      ui.addingQOpen = !ui.addingQOpen;
+      renderSingleView();
+      if (ui.addingQOpen) {
+        const inp = document.getElementById('newSchemeQInput');
+        if (inp) inp.focus();
+      }
+    });
+    const btnCancelAddQ = document.getElementById('btnCancelAddSchemeQ');
+    if (btnCancelAddQ) btnCancelAddQ.addEventListener('click', () => { ui.addingQOpen = false; renderSingleView(); });
+
+    const addQForm = document.getElementById('addSchemeQForm');
+    if (addQForm) addQForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const txt = (document.getElementById('newSchemeQInput').value || '').trim();
+      if (!txt) return;
+      const list = ensureEditableQuestions(scheme, variant, eff, nodes, calc);
+      list.push({ id: 'sq_' + Date.now(), q: txt });
+      ui.addingQOpen = false;
+      saveStore(); renderSingleView();
+      showSavedToast('Вопрос добавлен');
+    });
+
+    // Request AI answer on demand
+    document.querySelectorAll('[data-aq-ask-ai]').forEach(b => b.addEventListener('click', () => {
+      const qid = b.dataset.aqAskAi;
+      const item = qList.find(x => x.id === qid);
+      if (!item) return;
+      ui.aiDrafts[`${scheme.id}:${qid}`] = computeAiAnswerForQuestion(item, scheme, variant, eff, nodes, calc);
+      renderSingleView();
+    }));
+    document.querySelectorAll('[data-aq-close-ai]').forEach(b => b.addEventListener('click', () => {
+      delete ui.aiDrafts[`${scheme.id}:${b.dataset.aqCloseAi}`];
+      renderSingleView();
+    }));
+    document.querySelectorAll('[data-aq-use-ai]').forEach(b => b.addEventListener('click', () => {
+      const qid = b.dataset.aqUseAi;
+      const draft = ui.aiDrafts[`${scheme.id}:${qid}`];
+      if (!draft) return;
+      const map = ensureAutoQ();
+      map[qid] = { answer: draft, status: 'Принят' };
+      delete ui.aiDrafts[`${scheme.id}:${qid}`];
+      saveStore(); renderSingleView();
+      showSavedToast('Ответ принят');
+    }));
+
+    // Manual text input & Accept button
+    document.querySelectorAll('[data-aq-text]').forEach(ta => ta.addEventListener('change', () => {
+      const qid = ta.dataset.aqText;
+      const map = ensureAutoQ();
+      const prev = map[qid] || {};
+      map[qid] = { answer: ta.value, status: prev.status || 'Ожидает' };
+      saveStore();
+    }));
+    document.querySelectorAll('[data-aq-accept-manual]').forEach(b => b.addEventListener('click', () => {
+      const qid = b.dataset.aqAcceptManual;
+      const ta = document.querySelector(`[data-aq-text="${qid}"]`);
+      const val = ta ? ta.value.trim() : ((eff.autoQReplies[qid] || {}).answer || '');
+      const map = ensureAutoQ();
+      map[qid] = { answer: val, status: 'Принят' };
+      delete ui.aiDrafts[`${scheme.id}:${qid}`];
+      saveStore(); renderSingleView();
+      showSavedToast('Ответ принят');
+    }));
+    document.querySelectorAll('[data-aq-status]').forEach(sel => sel.addEventListener('change', () => {
+      const qid = sel.dataset.aqStatus;
+      const ta = document.querySelector(`[data-aq-text="${qid}"]`);
+      const map = ensureAutoQ();
+      const prev = map[qid] || {};
+      map[qid] = { answer: ta ? ta.value : (prev.answer || ''), status: sel.value };
+      saveStore(); renderSingleView();
+    }));
+
+    // Edit & Delete questions
+    document.querySelectorAll('[data-aq-edit]').forEach(b => b.addEventListener('click', () => {
+      ui.editingQId = b.dataset.aqEdit;
+      renderSingleView();
+      const inp = document.querySelector(`[data-aq-edit-inp="${ui.editingQId}"]`);
+      if (inp) inp.focus();
+    }));
+    document.querySelectorAll('[data-aq-edit-cancel]').forEach(b => b.addEventListener('click', () => {
+      ui.editingQId = null; renderSingleView();
+    }));
+    const commitQEdit = (qid) => {
+      const inp = document.querySelector(`[data-aq-edit-inp="${qid}"]`);
+      const val = inp ? inp.value.trim() : '';
+      if (val) {
+        const list = ensureEditableQuestions(scheme, variant, eff, nodes, calc);
+        const found = list.find(x => x.id === qid);
+        if (found) found.q = val;
+        saveStore();
+        showSavedToast('Вопрос обновлён');
+      }
+      ui.editingQId = null;
+      renderSingleView();
+    };
+    document.querySelectorAll('[data-aq-edit-save]').forEach(b => b.addEventListener('click', () => commitQEdit(b.dataset.aqEditSave)));
+    document.querySelectorAll('[data-aq-edit-inp]').forEach(inp => inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commitQEdit(inp.dataset.aqEditInp); }
+      if (e.key === 'Escape') { ui.editingQId = null; renderSingleView(); }
+    }));
+    document.querySelectorAll('[data-aq-del]').forEach(b => b.addEventListener('click', () => {
+      const qid = b.dataset.aqDel;
+      const list = ensureEditableQuestions(scheme, variant, eff, nodes, calc);
+      const idx = list.findIndex(x => x.id === qid);
+      if (idx >= 0) list.splice(idx, 1);
+      if (ov.autoQReplies) delete ov.autoQReplies[qid];
+      saveStore(); renderSingleView();
+      showSavedToast('Вопрос удалён');
+    }));
 
     const btnOpenQ = document.getElementById('btnOpenSchemeQuestions');
     if (btnOpenQ) btnOpenQ.addEventListener('click', () => {
@@ -1234,11 +2254,20 @@
       saveStore(); renderAll();
     });
 
-    const btnQuickMode = document.getElementById('btnQuickMode');
-    if (btnQuickMode) btnQuickMode.addEventListener('click', openSettingsDrawer);
+    // Compact Direction & ООО «Мост» controls right inside the card
+    document.querySelectorAll('#cardDirSwitch [data-cdir]').forEach(b => b.addEventListener('click', () => {
+      ui.direction = b.dataset.cdir; persistSchemePref(); renderSingleView();
+    }));
+    document.querySelectorAll('#cardMostSwitch [data-cmost]').forEach(b => b.addEventListener('click', () => {
+      ui.mostMode = b.dataset.cmost; persistSchemePref(); renderSingleView();
+    }));
+    const mpSel = document.getElementById('cardMostPreset');
+    if (mpSel) mpSel.addEventListener('change', () => {
+      ui.mostPreset = mpSel.value; persistSchemePref(); renderSingleView();
+    });
 
     const pillStatus = document.getElementById('pillStatus');
-    if (pillStatus) pillStatus.addEventListener('click', openSettingsDrawer);
+    if (pillStatus) pillStatus.addEventListener('click', () => { ui.schemeEditOpen = true; renderSingleView(); });
 
     const pillTl = document.getElementById('pillTimeline');
     if (pillTl) pillTl.addEventListener('click', () => {
@@ -1263,10 +2292,28 @@
       renderSingleView();
     }));
 
-    document.querySelectorAll('#schemeSvg .node-group').forEach(g => g.addEventListener('click', () => {
+    // Node Click: Focus Dimming + Open Editable Node Inspector
+    document.querySelectorAll('#schemeSvg .node-group').forEach(g => g.addEventListener('click', (e) => {
+      e.stopPropagation();
       ui.selectedNode = g.dataset.node;
+      ui.focusedNode = g.dataset.node;
+      ui.nodeEditMode = false;
+      renderSingleView();
       openNodeDrawer(nodes[ui.selectedNode] || nodes.partner);
     }));
+
+    // Background click or "Show all nodes" clears Focus Dimming
+    document.querySelectorAll('#schemeSvg .svg-bg-clear').forEach(bg => bg.addEventListener('click', () => {
+      if (ui.focusedNode) {
+        ui.focusedNode = null;
+        renderSingleView();
+      }
+    }));
+    const btnClearFocus = document.getElementById('btnClearFocus');
+    if (btnClearFocus) btnClearFocus.addEventListener('click', () => {
+      ui.focusedNode = null;
+      renderSingleView();
+    });
 
     document.getElementById('btnToggleSimPanel').addEventListener('click', () => {
       ui.simExpanded = !ui.simExpanded;
@@ -1381,7 +2428,7 @@
     const btnBrief = document.getElementById('btnCopyAiBrief');
     if (btnBrief) btnBrief.addEventListener('click', () => {
       const feesTxt = eff.feeItems.filter(f => f.enabled).map(f => `- ${f.name}: ${f.value} (${f.type}, ${f.status})`).join('\n');
-      const brief = `Разбери схему ${scheme.code} «${scheme.title}» (${variant.label}):\n- Режим: ${ui.direction === 'out' ? 'Обратный вывод' : 'Ввод'}, ${ui.mostMode === 'with' ? 'С МОСТОМ' : 'Без МОСТА'}\n- Статус: ${eff.actualStatus} / Решение: ${eff.decision}\n- Срок запуска: ${eff.timeline.summary} (блокер: ${eff.timeline.blocker})\n- Оборот: ${eff.econ.dailyVolMln} млн ₽/д, себестоимость ${fmt(calc.effectiveCostPct, 2)}%\nКомиссии:\n${feesTxt}\n\nПроверь юридические/комплаенс риски, реалистичность срока и как снизить ставку до 0,30%.`;
+      const brief = `Разбери схему ${scheme.code} «${eff.title}» (${variant.label}):\n- Режим: ${ui.direction === 'out' ? 'Обратный вывод' : 'Ввод'}, ${ui.mostMode === 'with' ? 'Мост' : 'Брокер'}\n- Статус: ${eff.actualStatus} / Решение: ${eff.decision}\n- Срок запуска: ${eff.timeline.summary} (блокер: ${eff.timeline.blocker})\n- Оборот: ${eff.econ.dailyVolMln} млн ₽/д, себестоимость ${fmt(calc.effectiveCostPct, 2)}%\nКомиссии:\n${feesTxt}\n\nПроверь юридические/комплаенс риски, реалистичность срока и как снизить ставку до 0,30%.`;
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(brief).catch(() => {});
       ui.briefCopied = true; renderSingleView();
       setTimeout(() => { ui.briefCopied = false; if (store.viewMode === 'single') renderSingleView(); }, 2200);
@@ -1432,7 +2479,7 @@
   function renderSettingsDrawer() {
     const scheme = getScheme(store.activeSchemeId);
     const eff = getEffective(scheme);
-    document.getElementById('settingsDrawerSub').textContent = `${scheme.code} · ${scheme.shortTitle}`;
+    document.getElementById('settingsDrawerSub').textContent = `${scheme.code} · ${eff.shortTitle}`;
 
     const body = document.getElementById('settingsDrawerBody');
     body.innerHTML = `
@@ -1492,39 +2539,13 @@
         </div>
       </div>
 
-      <!-- DIAGRAM CONTROLS -->
       <div class="drawer-section">
-        <div class="drawer-label">Направление движения денег</div>
-        <div class="segmented" style="width:100%;" id="setDir">
-          <button class="seg-btn ${ui.direction === 'in' ? 'active-green' : ''}" style="flex:1;" data-dir="in">${ico('arrowDown', 13)} Ввод (РФ → ...)</button>
-          <button class="seg-btn ${ui.direction === 'out' ? 'active-amber' : ''}" style="flex:1;" data-dir="out">${ico('arrowUp', 13)} Обратный вывод</button>
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <div class="drawer-label">Участие проекта МОСТ (фиат без крипты)</div>
-        <div class="segmented" style="width:100%; margin-bottom:8px;" id="setMost">
-          <button class="seg-btn ${ui.mostMode === 'without' ? 'active' : ''}" style="flex:1;" data-most="without">Без МОСТА</button>
-          <button class="seg-btn ${ui.mostMode === 'with' ? 'active' : ''}" style="flex:1;" data-most="with">${ico('bridge', 13)} С МОСТОМ</button>
-        </div>
-        <div style="font-size:12px; color:var(--text-muted); line-height:1.45;">
-          ${esc(ui.mostMode === 'with' ? scheme.roleMostWith : scheme.roleMostWithout)}
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <div class="drawer-label">Слои на схеме</div>
-        <div class="layer-pills" id="setLayers">
-          <button class="layer-pill ${ui.layers.money ? 'active' : ''}" data-layer="money"><span class="dot" style="background:var(--emerald);"></span>Деньги (RUB)</button>
-          <button class="layer-pill ${ui.layers.api ? 'active' : ''}" data-layer="api"><span class="dot" style="background:var(--api-color);"></span>API / KYC</button>
-          <button class="layer-pill ${ui.layers.fee ? 'active' : ''}" data-layer="fee"><span class="dot" style="background:var(--amber);"></span>Комиссии</button>
-          <button class="layer-pill ${ui.layers.contract ? 'active' : ''}" data-layer="contract"><span class="dot" style="background:${scheme.unconfirmedLinks ? 'var(--rose)' : 'var(--violet)'};"></span>${scheme.unconfirmedLinks ? 'Неподтв. зоны' : 'Договоры'}</button>
-        </div>
-      </div>
-
-      <div class="drawer-section internal-only">
         <div class="drawer-label">Статусы и решение</div>
         <div class="field-stack" style="border:none; padding:0; margin:0;">
+          <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; border:1px solid ${eff.isHypothesis ? 'var(--violet-border)' : 'var(--border)'}; background:${eff.isHypothesis ? 'var(--violet-soft)' : 'var(--surface-subtle)'}; cursor:pointer;">
+            <span style="display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; color:${eff.isHypothesis ? 'var(--violet)' : 'var(--heading)'};">${ico('flask', 14)} Статус «Гипотеза»</span>
+            <input type="checkbox" id="setHypothesisCb" ${eff.isHypothesis ? 'checked' : ''} />
+          </label>
           <div>
             <label style="font-size:11.5px; color:var(--text-soft);">А. Готовность проработки</label>
             <select id="setReadiness">${STATUS_OPTS.readiness.map(o => `<option ${o === eff.readiness ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
@@ -1584,6 +2605,13 @@
     body.querySelectorAll('#setLayers [data-layer]').forEach(b => b.addEventListener('click', () => {
       ui.layers[b.dataset.layer] = !ui.layers[b.dataset.layer]; persistSchemePref(); renderSettingsDrawer(); renderSingleView();
     }));
+    const sHyp = document.getElementById('setHypothesisCb');
+    if (sHyp) sHyp.addEventListener('change', () => {
+      ov.isHypothesis = sHyp.checked;
+      if (ov.isHypothesis) ov.actualStatus = 'Гипотеза';
+      else if (ov.actualStatus === 'Гипотеза') ov.actualStatus = scheme.actualStatus;
+      saveStore(); renderSettingsDrawer(); renderAll();
+    });
     const sR = document.getElementById('setReadiness');
     const sA = document.getElementById('setActual');
     const sD = document.getElementById('setDecision');
@@ -1612,55 +2640,155 @@
     });
   }
 
-  // ---------- Right Drawer 2: On-Demand Node Inspector ----------
+  // ---------- Right Drawer 2: On-Demand Editable Node Inspector ----------
   function openNodeDrawer(node) {
-    closeDrawers();
-    document.getElementById('nodeDrawerTitle').textContent = node.meta.title;
-    document.getElementById('nodeDrawerSub').textContent = node.meta.jurisdiction;
+    closeDrawers(true);
+    const scheme = getScheme(store.activeSchemeId);
+    const eff = getEffective(scheme);
+    document.getElementById('nodeDrawerTitle').textContent = node.title;
+    document.getElementById('nodeDrawerSub').textContent = `${node.type} · ${node.jurisdiction}`;
     const body = document.getElementById('nodeDrawerBody');
-    body.innerHTML = `
-      <div style="margin-bottom:14px; display:flex; justify-content:flex-end;" class="internal-only">
-        <button class="btn primary sm" id="btnCommentFromNode">${ico('message', 13)} Комментарий к узлу</button>
-      </div>
-      <div class="node-meta-grid">
-        <div class="meta-tile"><label>Правовой статус</label><div>${esc(node.meta.legalStatus)}</div></div>
-        <div class="meta-tile"><label>Функция в маршруте</label><div>${esc(node.meta.role)}</div></div>
-        <div class="meta-tile"><label>Правовое основание</label><div>${esc(node.meta.legalBasis)}</div></div>
-        <div class="meta-tile"><label>Входящие деньги</label><div>${esc(node.meta.moneyIn)}</div></div>
-        <div class="meta-tile"><label>Исходящие деньги</label><div>${esc(node.meta.moneyOut)}</div></div>
-        <div class="meta-tile"><label>Комиссия / экономика</label><div>${esc(node.meta.fee)}</div></div>
-        <div class="meta-tile"><label>Текущие договорённости</label><div>${esc(node.meta.agreements)}</div></div>
-        <div class="meta-tile" style="border-color:var(--amber-border);"><label style="color:var(--amber);">Вопросы к решению</label><div>${esc(node.meta.openQuestions)}</div></div>
-      </div>
-    `;
-    const btnC = document.getElementById('btnCommentFromNode');
-    if (btnC) btnC.addEventListener('click', () => openCommentsDrawer(node.meta.title));
+
+    if (ui.nodeEditMode) {
+      body.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
+          <strong style="font-size:13px; color:var(--heading);">Редактирование участника</strong>
+          <button class="btn sm" id="btnCancelNodeEdit">← К просмотру</button>
+        </div>
+        <div class="field-stack" style="border:none; padding:0; margin:0 0 14px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="editor-field">
+              <label>Тип участника</label>
+              <input id="neType" type="text" list="entityTypesList" value="${esc(node.type)}" placeholder="Техпартнёр / Брокер / Банк..." />
+              <datalist id="entityTypesList">${ENTITY_TYPE_SUGGESTIONS.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+            </div>
+            <div class="editor-field">
+              <label>Юрисдикция</label>
+              <input id="neJur" type="text" list="entityJursList" value="${esc(node.jurisdiction)}" placeholder="РФ / Кыргызстан..." />
+              <datalist id="entityJursList">${JURISDICTION_SUGGESTIONS.map(j => `<option value="${esc(j)}">`).join('')}</datalist>
+            </div>
+          </div>
+          <div class="editor-field">
+            <label>Название / ФИО</label>
+            <input id="neTitle" type="text" value="${esc(node.title)}" placeholder="ООО «Мост» / ОсОО «АльфаБрокер»" />
+          </div>
+          <div class="editor-field">
+            <label>Функция в маршруте (что делает)</label>
+            <textarea id="neFunc">${esc(node.routeFunction)}</textarea>
+          </div>
+          <div class="editor-field">
+            <label>Каким способом / канал</label>
+            <input id="neMethod" type="text" value="${esc(node.method)}" />
+          </div>
+          <div class="editor-field">
+            <label>Правовое основание</label>
+            <input id="neLegal" type="text" value="${esc(node.legalBasis)}" />
+          </div>
+          <div class="editor-field">
+            <label>Комиссия / экономика</label>
+            <input id="neFee" type="text" value="${esc(node.meta.fee || '')}" />
+          </div>
+          <div class="editor-field">
+            <label>Вопросы к решению</label>
+            <textarea id="neOpenQ">${esc(node.meta.openQuestions || '')}</textarea>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; padding-top:10px; border-top:1px solid var(--border);">
+          <button class="btn primary" id="btnSaveNodeCurrent" style="justify-content:center;">${ico('check', 14)} Сохранить в текущей схеме</button>
+          <button class="btn amber" id="btnCreateSchemeFromNode" style="justify-content:center;">${ico('plus', 14)} Создать новую схему с этой правкой</button>
+        </div>
+      `;
+
+      const collectPatch = () => ({
+        type: (document.getElementById('neType').value || '').trim() || node.type,
+        jurisdiction: (document.getElementById('neJur').value || '').trim() || node.jurisdiction,
+        title: (document.getElementById('neTitle').value || '').trim() || node.title,
+        routeFunction: (document.getElementById('neFunc').value || '').trim() || node.routeFunction,
+        method: (document.getElementById('neMethod').value || '').trim() || node.method,
+        legalBasis: (document.getElementById('neLegal').value || '').trim() || node.legalBasis,
+        fee: (document.getElementById('neFee').value || '').trim(),
+        openQuestions: (document.getElementById('neOpenQ').value || '').trim()
+      });
+
+      document.getElementById('btnCancelNodeEdit').addEventListener('click', () => {
+        ui.nodeEditMode = false;
+        openNodeDrawer(node);
+      });
+      const saveNodeNow = () => {
+        const ov = getOv(scheme.id);
+        if (!ov.nodeOverrides) ov.nodeOverrides = {};
+        const patch = collectPatch();
+        ov.nodeOverrides[node.id] = patch;
+        ui.nodeEditMode = false;
+        saveStore();
+        closeDrawers();
+        renderAll();
+        showSavedToast(`Узел сохранён: ${patch.title}`);
+      };
+      document.getElementById('btnSaveNodeCurrent').addEventListener('click', saveNodeNow);
+      const neTitleInp = document.getElementById('neTitle');
+      if (neTitleInp) neTitleInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); saveNodeNow(); }
+      });
+      document.getElementById('btnCreateSchemeFromNode').addEventListener('click', () => {
+        const patch = collectPatch();
+        const created = createNewSchemeFromEdits(scheme, eff, null, { nodeId: node.id, patch });
+        closeDrawers();
+        renderAll();
+        showSavedToast(`Создана новая схема: ${created.code}`);
+      });
+    } else {
+      body.innerHTML = `
+        <div style="margin-bottom:14px; display:flex; justify-content:space-between; gap:8px;">
+          <button class="btn sm" id="btnStartNodeEdit">${ico('edit', 13)} Редактировать узел</button>
+          <button class="btn primary sm" id="btnCommentFromNode">${ico('message', 13)} Комментарий</button>
+        </div>
+        <div class="node-meta-grid">
+          <div class="meta-tile"><label>Тип · Юрисдикция</label><div><strong>${esc(node.type)}</strong> · ${esc(node.jurisdiction)}</div></div>
+          <div class="meta-tile"><label>Название / ФИО</label><div><strong>${esc(node.title)}</strong></div></div>
+          <div class="meta-tile"><label>Функция в маршруте</label><div>${esc(node.routeFunction)}</div></div>
+          <div class="meta-tile"><label>Каким способом</label><div>${esc(node.method)}</div></div>
+          <div class="meta-tile"><label>Правовое основание</label><div>${esc(node.legalBasis)}</div></div>
+          <div class="meta-tile"><label>Входящие / исходящие деньги</label><div>Вход: ${esc(node.meta.moneyIn)}<br/>Выход: ${esc(node.meta.moneyOut)}</div></div>
+          <div class="meta-tile"><label>Комиссия / экономика</label><div>${esc(node.meta.fee)}</div></div>
+          <div class="meta-tile" style="border-color:var(--amber-border);"><label style="color:var(--amber);">Вопросы к решению</label><div>${esc(node.meta.openQuestions)}</div></div>
+        </div>
+      `;
+      document.getElementById('btnStartNodeEdit').addEventListener('click', () => {
+        ui.nodeEditMode = true;
+        openNodeDrawer(node);
+      });
+      const btnC = document.getElementById('btnCommentFromNode');
+      if (btnC) btnC.addEventListener('click', () => openCommentsDrawer(node.title));
+    }
+
     document.getElementById('drawerBackdrop').classList.add('open');
     document.getElementById('nodeDrawer').classList.add('open');
   }
 
-  // ---------- Render Overview Grid ----------
+  // ---------- Render Overview Grid (Simplified Cards + 2-Row Metrics + Icon Actions) ----------
   function renderOverview() {
     const all = getAllSchemes();
     const q = (store.searchQuery || '').toLowerCase();
     const list = all.filter(s => {
+      const eff = getEffective(s);
       if (!store.showHidden && isHidden(s.id)) return false;
       if (store.groupFilter !== 'all' && s.group !== store.groupFilter) return false;
-      if (q && !(s.title + ' ' + s.code + ' ' + s.summary + ' ' + s.jurisdictions.join(' ')).toLowerCase().includes(q)) return false;
+      if (q && !(eff.title + ' ' + s.code + ' ' + eff.summary + ' ' + eff.jurisdictions.join(' ')).toLowerCase().includes(q)) return false;
       return true;
     });
     const ovGroups = (store.customSchemes || []).length
-      ? GROUPS.concat([{ id: 'custom', label: `Конструктор (${store.customSchemes.length})` }])
+      ? GROUPS.concat([{ id: 'custom', label: `Новые (${store.customSchemes.length})` }])
       : GROUPS;
 
     const el = document.getElementById('viewOverview');
     el.innerHTML = `
       <div style="margin-bottom:18px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px;">
         <div>
-          <h1 style="margin:0 0 4px; font-family:var(--font-heading); font-size:var(--h1-size); font-weight:var(--h1-weight); color:var(--heading);">Стратегическая карта маршрутов 2027 (${all.length} схем)</h1>
-          <p style="margin:0; font-size:13.5px; color:var(--desc-color);">Нажмите на карточку, чтобы открыть схему на весь экран, или соберите новый маршрут в Конструкторе.</p>
+          <h1 style="margin:0 0 4px; font-family:var(--font-heading); font-size:var(--h1-size); font-weight:var(--h1-weight); color:var(--heading);">Карта маршрутов 2027 (${all.length} схем)</h1>
+          <p style="margin:0; font-size:13.5px; color:var(--desc-color);">Кликните на карточку для открытия схемы на весь экран или добавьте новый маршрут.</p>
         </div>
-        <button class="btn primary sm" id="btnOvOpenBuilder">${ico('plus', 13)} Собрать новую схему</button>
+        <button class="btn primary sm" id="btnOvOpenBuilder">${ico('plus', 13)} Добавить маршрут</button>
       </div>
 
       <div class="overview-toolbar">
@@ -1681,31 +2809,41 @@
           const calc = calcEcon(eff.econ, eff.feeItems);
           const hid = store.hidden[s.id];
           const openC = getOpenUserCommentCount(s.id);
+          const inCmp = (store.compareIds || []).includes(s.id);
           return `
-            <div class="scheme-card ${hid ? 'is-hidden-card' : ''}" data-open-id="${s.id}">
+            <div class="scheme-card ${hid ? 'is-hidden-card' : ''}" data-open-id="${s.id}" style="${eff.isHypothesis ? 'border-style:dashed;' : ''}">
               <div>
-                <div class="badge-row" style="justify-content:space-between;">
+                <div class="badge-row" style="justify-content:space-between; margin-bottom:6px;">
                   <div class="badge-row">
                     <span class="badge mono">${esc(s.code)}</span>
-                    <span class="badge ${eff.decision === 'Приоритет №1' ? 'green' : (eff.decision === 'Исключить' ? 'rose' : 'amber')}">${esc(eff.decision)}</span>
+                    ${eff.isHypothesis ? `<span class="badge violet">${ico('flask', 11)} Гипотеза</span>` : `<span class="badge ${eff.decision === 'Приоритет №1' ? 'green' : (eff.decision === 'Исключить' ? 'rose' : 'amber')}">${esc(eff.decision)}</span>`}
                   </div>
-                  ${eff.fav ? `<span style="color:var(--amber);">${ico('star', 14)}</span>` : ''}
+                  <div class="card-icon-bar">
+                    <button class="icon-action ${eff.fav ? 'is-fav' : ''}" style="min-width:28px; height:28px; padding:0;" data-ov-fav="${s.id}" title="В избранное">${ico('star', 13)}</button>
+                    <button class="icon-action ${inCmp ? 'is-cmp' : ''}" style="min-width:28px; height:28px; padding:0;" data-ov-cmp="${s.id}" title="${inCmp ? 'В сравнении' : 'Добавить к сравнению'}">${ico('compare', 13)}</button>
+                    <button class="icon-action" style="min-width:28px; height:28px; padding:0;" data-ov-q="${s.id}" title="Вопросы по схеме">${ico('help', 13)}</button>
+                  </div>
                 </div>
-                <h3>${esc(s.title)}</h3>
-                <p>${esc(s.summary)}</p>
-                <div class="badge-row" style="margin-top:11px;">
-                  <span class="badge neutral">${ico('clock', 11)} ${esc(eff.timeline.summary)}</span>
-                  <span class="badge ${calc.effectiveCostPct <= 0.32 ? 'green' : 'neutral'} mono">${fmt(calc.effectiveCostPct, 2)}%</span>
-                  <span class="badge neutral internal-only">${esc(eff.actualStatus)}</span>
+                <h3>${esc(eff.title)}</h3>
+                <p>${esc(eff.summary)}</p>
+                <div class="kpi-two-row" style="margin-top:12px;">
+                  <div class="kpi-mini" style="cursor:default;">
+                    <span class="km-top">Статус</span>
+                    <span class="km-val" style="font-size:12px; overflow:hidden; text-overflow:ellipsis; max-width:165px;">${esc(eff.isHypothesis ? 'Гипотеза' : eff.actualStatus)}</span>
+                  </div>
+                  <div class="kpi-mini ${calc.effectiveCostPct <= 0.32 ? 'accent-green' : 'accent-amber'}" style="cursor:default;">
+                    <span class="km-top">Ставка</span>
+                    <span class="km-val mono" style="font-size:12px;">${fmt(calc.effectiveCostPct, 2)}%</span>
+                  </div>
                 </div>
                 ${hid ? `<div style="margin-top:8px; font-size:12px; color:var(--amber); font-weight:600;">Скрыта: ${esc(formatHideLabel(hid))}</div>` : ''}
               </div>
               <div class="scheme-card-foot">
-                <span>${s.variants.length} вар. · ${esc(s.jurisdictions.join(' → '))}${openC ? ` · ${openC} комм.` : ''}</span>
+                <span>${esc(eff.jurisdictions.join(' → '))}${openC ? ` · ${openC} комм.` : ''}</span>
                 <div style="display:flex; gap:6px;">
                   ${hid
                     ? `<button class="btn sm primary" data-restore-id="${s.id}">Восстановить</button>`
-                    : `<button class="btn sm icon internal-only" data-hide-id="${s.id}" title="Скрыть временно">${ico('eyeOff', 13)}</button>`}
+                    : `<button class="btn sm icon" data-hide-id="${s.id}" title="Скрыть временно">${ico('eyeOff', 13)}</button>`}
                   <button class="btn sm primary" data-open-btn="${s.id}">Открыть →</button>
                 </div>
               </div>
@@ -1720,6 +2858,23 @@
     el.querySelectorAll('[data-grp]').forEach(b => b.addEventListener('click', () => { store.groupFilter = b.dataset.grp; saveStore(); renderOverview(); }));
     document.getElementById('overviewSearch').addEventListener('input', (e) => { store.searchQuery = e.target.value; renderOverview(); });
     document.getElementById('ovShowHidden').addEventListener('change', (e) => { store.showHidden = e.target.checked; saveStore(); renderAll(); });
+    el.querySelectorAll('[data-ov-fav]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const ov = getOv(b.dataset.ovFav); ov.fav = !ov.fav; saveStore(); renderOverview();
+    }));
+    el.querySelectorAll('[data-ov-cmp]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = b.dataset.ovCmp;
+      if (!Array.isArray(store.compareIds)) store.compareIds = [];
+      if (store.compareIds.includes(id)) store.compareIds = store.compareIds.filter(x => x !== id);
+      else { if (store.compareIds.length >= 6) store.compareIds.shift(); store.compareIds.push(id); }
+      saveStore(); renderTopBarAndDrawer(); renderOverview();
+    }));
+    el.querySelectorAll('[data-ov-q]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ui.activeTab = 'autoq';
+      selectScheme(b.dataset.ovQ, true);
+    }));
     el.querySelectorAll('[data-hide-id]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); openHideModal(b.dataset.hideId); }));
     el.querySelectorAll('[data-restore-id]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); delete store.hidden[b.dataset.restoreId]; saveStore(); renderAll(); }));
     el.querySelectorAll('.scheme-card').forEach(card => card.addEventListener('click', () => { selectScheme(card.dataset.openId, true); }));
@@ -1731,6 +2886,7 @@
     const visible = getVisibleSchemes();
     const hiddenCount = getHiddenCount();
     const cur = getScheme(store.activeSchemeId);
+    const curEff = getEffective(cur);
     const idx = visible.findIndex(s => s.id === cur.id);
 
     document.getElementById('topVisibleCount').textContent = visible.length;
@@ -1739,17 +2895,22 @@
     document.getElementById('drawerHiddenCount').textContent = hiddenCount;
     document.getElementById('drawerShowHidden').checked = store.showHidden;
 
-    document.getElementById('stepperTitle').textContent = `${cur.code} · ${cur.shortTitle}`;
+    document.getElementById('stepperTitle').textContent = `${cur.code} · ${curEff.shortTitle}`;
     document.getElementById('stepperPos').textContent = idx >= 0 ? `${idx + 1} / ${visible.length}` : 'Скрыта';
     document.getElementById('topCommentCount').textContent = getOpenUserCommentCount(cur.id);
+
+    const cmpCount = (store.compareIds || []).length;
+    const cmpPill = document.getElementById('topCmpCount');
+    if (cmpPill) {
+      cmpPill.textContent = cmpCount;
+      cmpPill.classList.toggle('hidden', cmpCount === 0);
+    }
 
     document.getElementById('btnOverview').classList.toggle('active-toggle', store.viewMode === 'overview');
     document.getElementById('btnBuilder').classList.toggle('active-toggle', store.viewMode === 'builder');
     document.getElementById('btnQuestions').classList.toggle('active-toggle', store.viewMode === 'questions');
     document.getElementById('btnRevisions').classList.toggle('active-toggle', store.viewMode === 'revisions');
     document.getElementById('btnCompare').classList.toggle('active-toggle', store.viewMode === 'compare');
-    document.getElementById('btnDemoMode').classList.toggle('active-toggle', store.demoMode);
-    document.body.classList.toggle('demo-mode', store.demoMode);
 
     const totalOpenRev = getAllSchemes().reduce((acc, s) => acc + getOpenUserCommentCount(s.id), 0);
     const revPill = document.getElementById('topRevCount');
@@ -1760,8 +2921,9 @@
 
     const dq = (document.getElementById('drawerSearch').value || '').toLowerCase();
     const listHtml = getAllSchemes().filter(s => {
+      const se = getEffective(s);
       if (!store.showHidden && isHidden(s.id)) return false;
-      if (dq && !(s.code + ' ' + s.title + ' ' + s.jurisdictions.join(' ')).toLowerCase().includes(dq)) return false;
+      if (dq && !(s.code + ' ' + se.title + ' ' + se.jurisdictions.join(' ')).toLowerCase().includes(dq)) return false;
       return true;
     }).map(s => {
       const eff = getEffective(s);
@@ -1771,7 +2933,7 @@
       return `
         <div class="drawer-item ${s.id === store.activeSchemeId ? 'active' : ''}" data-pick="${s.id}" style="${hid ? 'opacity:0.65; border-style:dashed;' : ''}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <strong style="font-size:13px; color:var(--heading);">${esc(s.code)} · ${esc(s.shortTitle)}</strong>
+            <strong style="font-size:13px; color:var(--heading);">${esc(s.code)} · ${esc(eff.shortTitle)}</strong>
             <span class="badge mono" style="font-size:11px;">${fmt(calc.effectiveCostPct, 2)}%</span>
           </div>
           <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px; display:flex; justify-content:space-between;">
@@ -1794,10 +2956,12 @@
     const variant = scheme.variants[ui.variantIdx] || scheme.variants[0];
     const calc = calcEcon(eff.econ, eff.feeItems);
     const nodes = buildNodes(scheme, variant, eff, calc);
-    document.getElementById('commentsDrawerSub').textContent = `${scheme.code} · ${scheme.shortTitle}`;
+    document.getElementById('commentsDrawerSub').textContent = `${scheme.code} · ${eff.shortTitle}`;
 
     const targetSel = document.getElementById('cTargetNode');
-    const opts = ['Вся схема', nodes.client_rf.meta.title, nodes.platform.meta.title, nodes.partner.meta.title, nodes.target_bank.meta.title, nodes.dest_account.meta.title, 'Стрелка: Ввод RUB', 'Стрелка: Трансгран'];
+    const opts = ['Вся схема', nodes.client_rf.title, nodes.partner.title, nodes.client_kr.title, nodes.alfabroker.title]
+      .concat(ui.mostMode === 'with' ? [nodes.most_node.title] : [])
+      .concat(['Стрелка: Ввод RUB', 'Стрелка: РФ → КР', 'Стрелка: Транзит в Брокер']);
     targetSel.innerHTML = opts.map(o => `<option value="${esc(o)}" ${o === preselectTarget ? 'selected' : ''}>Привязка: ${esc(o)}</option>`).join('');
 
     renderCommentsList();
@@ -1863,7 +3027,8 @@
   function openHideModal(schemeId) {
     ui.hideTargetId = schemeId;
     const s = getScheme(schemeId);
-    document.getElementById('hideModalSub').textContent = `Схема «${s.code} · ${s.title}» исчезнет из основного списка, но сохранит все комментарии, комиссии, сроки и статусы в разделе «Скрытые».`;
+    const se = getEffective(s);
+    document.getElementById('hideModalSub').textContent = `Схема «${s.code} · ${se.title}» исчезнет из основного списка, но сохранит все комментарии, комиссии, сроки и статусы в разделе «Скрытые».`;
     document.getElementById('hideReason').value = '';
     document.getElementById('hideModal').classList.add('open');
   }
@@ -1885,7 +3050,7 @@
       clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
       clone.querySelectorAll('[filter]').forEach(n => n.removeAttribute('filter'));
       clone.querySelectorAll('.flow-path').forEach(p => p.classList.remove('highlighted', 'flow-animated'));
-      clone.querySelectorAll('.node-group').forEach(g => g.classList.remove('selected', 'sim-active', 'sim-error'));
+      clone.querySelectorAll('.node-group').forEach(g => g.classList.remove('selected', 'focused', 'sim-active', 'sim-error'));
       svgOut = clone.outerHTML;
     }
 
@@ -1894,8 +3059,8 @@
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:12px;">
           <div>
             <div style="font-size:10px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#2c4a61;">Executive One-Pager · Стратегическая архитектура 2027 · ${esc(scheme.code)}</div>
-            <div style="font-size:18px; font-weight:700; margin-top:2px;">${esc(scheme.title)} — ${esc(cleanText(variant.label))}</div>
-            <div style="font-size:11.5px; color:#475569; margin-top:3px;">${esc(scheme.summary)}</div>
+            <div style="font-size:18px; font-weight:700; margin-top:2px;">${esc(eff.title)} — ${esc(cleanText(variant.label))}</div>
+            <div style="font-size:11.5px; color:#475569; margin-top:3px;">${esc(eff.summary)}</div>
           </div>
           <div style="text-align:right; font-size:10.5px; color:#475569; white-space:nowrap;">
             <div style="font-weight:700; color:#0f172a;">Партнёрская версия</div>
@@ -1928,7 +3093,7 @@
         </div>
 
         <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px; background:#f8fafc; margin-bottom:12px;">
-          <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">Архитектура маршрута (${esc(cleanText(variant.label))} · ${ui.mostMode === 'with' ? 'С МОСТОМ' : 'Без МОСТА'})</div>
+          <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">Архитектура маршрута (${esc(cleanText(variant.label))} · ${ui.mostMode === 'with' ? 'Мост' : 'Брокер'})</div>
           ${svgOut}
         </div>
 
@@ -1973,7 +3138,9 @@
     ui.variantIdx = Number(pref.variantIdx) || 0;
     ui.direction = pref.direction || 'in';
     ui.mostMode = pref.mostMode || 'without';
+    ui.mostPreset = pref.mostPreset || 'rf_tech';
     ui.simStep = 0; ui.simScenario = 'ok'; ui.selectedNode = 'partner';
+    ui.focusedNode = null; ui.schemeEditOpen = false; ui.layerFilterOpen = false;
     saveStore(); renderAll();
   }
   function stepScheme(delta) {
@@ -1984,12 +3151,16 @@
     selectScheme(visible[nextIdx].id, true);
   }
 
-  function closeDrawers() {
+  function closeDrawers(keepFocus) {
     document.getElementById('drawerBackdrop').classList.remove('open');
     document.getElementById('listDrawer').classList.remove('open');
     document.getElementById('settingsDrawer').classList.remove('open');
     document.getElementById('nodeDrawer').classList.remove('open');
     document.getElementById('commentsDrawer').classList.remove('open');
+    if (!keepFocus && ui.focusedNode) {
+      ui.focusedNode = null;
+      if (store.viewMode === 'single') renderSingleView();
+    }
   }
 
   function applyDesignAttrs() {
@@ -2032,6 +3203,119 @@
   function renderBuilderView() {
     const S = STAGE2.BUILDER_SLOTS;
     const b = ui.builder;
+    if (!b.mode) b.mode = 'scratch'; // 'scratch' | 'template'
+    if (!b.templateId) b.templateId = store.activeSchemeId || 's01';
+    const allSchemes = getAllSchemes();
+    const nextNum = allSchemes.length + 1;
+    const nextCode = 'S' + String(nextNum).padStart(2, '0');
+    const el = document.getElementById('viewBuilder');
+
+    if (b.mode === 'template') {
+      const baseScheme = getScheme(b.templateId);
+      const baseEff = getEffective(baseScheme);
+      const baseCalc = calcEcon(baseEff.econ, baseEff.feeItems);
+      const baseNodes = buildNodes(baseScheme, baseScheme.variants[0], baseEff, baseCalc);
+      const prevFocus = ui.focusedNode;
+      ui.focusedNode = null;
+      const baseSvg = renderSvgHtml(baseScheme, baseScheme.variants[0], baseNodes, baseCalc, 'tpl');
+      ui.focusedNode = prevFocus;
+
+      el.innerHTML = `
+        <div class="scheme-hero">
+          <div class="hero-left">
+            <div class="hero-kicker">Добавить маршрут · Создание новой схемы (${esc(nextCode)})</div>
+            <h1>Добавить маршрут</h1>
+            <p class="scheme-summary">Создайте маршрут с нуля из 5 блоков или на основе любой существующей схемы — исходная схема при этом не изменится.</p>
+          </div>
+          <div class="segmented" id="builderModeSwitch">
+            <button class="seg-btn" data-bmode="scratch">С нуля (5 блоков)</button>
+            <button class="seg-btn active" data-bmode="template">На основе существующей схемы</button>
+          </div>
+        </div>
+
+        <section class="card" style="padding:18px 20px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:16px;">
+            <label style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--text-soft);">Базовая схема:</label>
+            <select id="bldTemplateSelect" class="fee-select" style="width:auto; min-width:320px; padding:8px 12px; font-weight:600;">
+              ${allSchemes.map(s => {
+                const se = getEffective(s);
+                return `<option value="${s.id}" ${s.id === b.templateId ? 'selected' : ''}>${esc(s.code)} · ${esc(se.title)}</option>`;
+              }).join('')}
+            </select>
+            <span class="badge mono">${esc(baseEff.timeline.summary)} · ${fmt(baseCalc.effectiveCostPct, 2)}%</span>
+          </div>
+
+          <div class="editor-grid" style="margin-bottom:14px;">
+            <div class="editor-field">
+              <label>Название нового маршрута</label>
+              <input id="tplNewTitle" type="text" value="${esc(baseEff.title + ' — вариант 2')}" />
+            </div>
+            <div class="editor-field">
+              <label>Юрисдикции (через запятую)</label>
+              <input id="tplNewJurs" type="text" value="${esc(baseEff.jurisdictions.join(', '))}" />
+            </div>
+            <div class="editor-field" style="grid-column:1 / -1;">
+              <label>Краткая суть</label>
+              <textarea id="tplNewSummary">${esc(baseEff.summary)}</textarea>
+            </div>
+            <div class="editor-field">
+              <label>Правовое основание маршрута</label>
+              <input id="tplNewLegal" type="text" value="${esc(baseEff.legalBasis)}" />
+            </div>
+            <div class="editor-field">
+              <label>Срок запуска (шапочно)</label>
+              <input id="tplNewTimeline" type="text" value="${esc(baseEff.timeline.summary)}" />
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding-top:10px; border-top:1px solid var(--border);">
+            <label style="display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; color:var(--violet); cursor:pointer;">
+              <input type="checkbox" id="tplNewHyp" ${baseEff.isHypothesis ? 'checked' : ''} /> Создать в статусе «Гипотеза»
+            </label>
+            <button type="button" class="btn primary" id="btnCreateFromTemplate">${ico('plus', 14)} Создать маршрут ${esc(nextCode)} (исходная не изменится)</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <strong style="font-size:13.5px; color:var(--heading);">Предпросмотр базовой архитектуры (${esc(baseScheme.code)} · ${esc(baseEff.shortTitle)})</strong>
+            <span style="font-size:12px; color:var(--text-soft);">После создания вы сможете отредактировать каждого участника отдельно</span>
+          </div>
+          <div class="card-body" style="padding:16px 18px;">
+            <div class="svg-stage">${baseSvg}</div>
+          </div>
+        </section>
+      `;
+
+      fitAllSvgTexts(document.getElementById('tplSvg'));
+
+      el.querySelectorAll('#builderModeSwitch [data-bmode]').forEach(btn => btn.addEventListener('click', () => {
+        b.mode = btn.dataset.bmode; persistBuilderState(); renderBuilderView();
+      }));
+      document.getElementById('bldTemplateSelect').addEventListener('change', (e) => {
+        b.templateId = e.target.value; persistBuilderState(); renderBuilderView();
+      });
+      document.getElementById('btnCreateFromTemplate').addEventListener('click', () => {
+        const titleVal = (document.getElementById('tplNewTitle').value || '').trim() || (baseEff.title + ' (копия)');
+        const jursVal = (document.getElementById('tplNewJurs').value || '').split(',').map(s => s.trim()).filter(Boolean);
+        const hypVal = document.getElementById('tplNewHyp').checked;
+        createNewSchemeFromEdits(baseScheme, baseEff, {
+          title: titleVal,
+          shortTitle: titleVal.length > 34 ? titleVal.slice(0, 32) + '…' : titleVal,
+          jurisdictions: jursVal.length ? jursVal : baseEff.jurisdictions,
+          summary: (document.getElementById('tplNewSummary').value || '').trim(),
+          legalBasis: (document.getElementById('tplNewLegal').value || '').trim(),
+          timelineSummary: (document.getElementById('tplNewTimeline').value || '').trim(),
+          actualStatus: hypVal ? 'Гипотеза' : baseEff.actualStatus,
+          isHypothesis: hypVal
+        }, null);
+        store.viewMode = 'single';
+        ui.activeTab = 'autoq';
+        saveStore(); renderAll();
+      });
+      return;
+    }
+
     const sel = getBuilderSelection();
     const customNames = { rf: b.customRfName.trim(), fg: b.customFgName.trim() };
     const feeItems = Array.isArray(b.customFees) ? b.customFees : buildBuilderFees(sel, customNames);
@@ -2044,44 +3328,49 @@
     const rfTitle = (sel.rfPartner.isCustom && customNames.rf) ? customNames.rf : sel.rfPartner.name;
     const fgTitle = (sel.targetBank.isCustom && customNames.fg) ? customNames.fg : sel.targetBank.name;
     const autoTitle = `${rfTitle}${sel.most.id !== 'none' ? ' + МОСТ' : ''} → ${fgTitle}`;
-    const nextNum = getAllSchemes().length + 1;
-    const nextCode = 'S' + String(nextNum).padStart(2, '0');
 
     // Temporary preview scheme object for our exact SVG renderer
     const previewScheme = STAGE2.buildCustomSchemeObject(nextNum, b.title || autoTitle, sel, customNames, feeItems, tlWeeks, econ.dailyVolMln, evalRes);
     const prevMost = ui.mostMode;
     const prevDir = ui.direction;
+    const prevFocus = ui.focusedNode;
     ui.mostMode = sel.most.id === 'none' ? 'without' : 'with';
     ui.direction = 'in';
-    const previewNodes = buildNodes(previewScheme, previewScheme.variants[0], { econ, feeItems }, calc);
+    ui.focusedNode = null;
+    const previewEff = getEffective(previewScheme);
+    const previewNodes = buildNodes(previewScheme, previewScheme.variants[0], previewEff, calc);
     const previewSvg = renderSvgHtml(previewScheme, previewScheme.variants[0], previewNodes, calc, 'builder');
     ui.mostMode = prevMost;
     ui.direction = prevDir;
+    ui.focusedNode = prevFocus;
 
-    const el = document.getElementById('viewBuilder');
     el.innerHTML = `
       <!-- Header -->
       <div class="scheme-hero">
         <div class="hero-left">
-          <div class="hero-kicker">Конструктор маршрутов · Песочница архитектора</div>
-          <h1>Соберите новую финансовую схему из 5 блоков</h1>
-          <p class="scheme-summary">Кликайте участников в 5 колонках ниже — схема, экономика, срок запуска и проверка рисков пересчитываются мгновенно. Готовый маршрут сохраняется в реестр как ${esc(nextCode)}.</p>
+          <div class="hero-kicker">Добавить маршрут · Создание с нуля (${esc(nextCode)})</div>
+          <h1>Добавить маршрут</h1>
+          <p class="scheme-summary">Выберите «С нуля» для сборки из 5 блоков или «На основе схемы» для быстрого клонирования и доработки существующего маршрута.</p>
         </div>
-        <div class="summary-strip">
-          <span class="stat-pill ${evalRes.ratingTone === 'good' ? 'accent-green' : 'accent-amber'}">
-            ${ico('sparkle', 13)}
-            <span>ИИ-оценка:</span>
-            <span class="sp-val mono">${evalRes.score}/100 · ${esc(evalRes.rating)}</span>
-          </span>
-          <span class="stat-pill accent-blue">
-            ${ico('clock', 13)}
-            <span>Срок:</span>
-            <span class="sp-val mono">~${tlWeeks} нед.</span>
-          </span>
-          <span class="stat-pill ${calc.effectiveCostPct <= 0.32 ? 'accent-green' : 'accent-amber'}">
-            <span>Ставка:</span>
-            <span class="sp-val mono">${fmt(calc.effectiveCostPct, 2)}% · ${fmtRub(calc.totalCostDay)}/д</span>
-          </span>
+        <div class="hero-right-col">
+          <div class="segmented" id="builderModeSwitch">
+            <button class="seg-btn active" data-bmode="scratch">С нуля (5 блоков)</button>
+            <button class="seg-btn" data-bmode="template">На основе существующей схемы</button>
+          </div>
+          <div class="kpi-two-row">
+            <div class="kpi-mini ${evalRes.ratingTone === 'good' ? 'accent-green' : 'accent-amber'}" style="cursor:default;">
+              <span class="km-top">ИИ-оценка</span>
+              <span class="km-val mono">${evalRes.score}/100</span>
+            </div>
+            <div class="kpi-mini" style="cursor:default;">
+              <span class="km-top">Срок</span>
+              <span class="km-val mono">~${tlWeeks} нед.</span>
+            </div>
+            <div class="kpi-mini ${calc.effectiveCostPct <= 0.32 ? 'accent-green' : 'accent-amber'}" style="cursor:default;">
+              <span class="km-top">Ставка</span>
+              <span class="km-val mono">${fmt(calc.effectiveCostPct, 2)}%</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2228,6 +3517,9 @@
     fitAllSvgTexts(document.getElementById('builderSvg'));
 
     // Bind Builder Events
+    el.querySelectorAll('#builderModeSwitch [data-bmode]').forEach(btn => btn.addEventListener('click', () => {
+      b.mode = btn.dataset.bmode; persistBuilderState(); renderBuilderView();
+    }));
     el.querySelectorAll('[data-slot]').forEach(btn => btn.addEventListener('click', () => {
       b[btn.dataset.slot] = btn.dataset.val;
       b.customFees = null;
@@ -2345,7 +3637,7 @@
 
     const ctxTitle = ctx === 'paygine'
       ? 'Paygine · Полный опросный лист (62 вопроса)'
-      : `${targetScheme.code} · ${targetScheme.title}`;
+      : `${targetScheme.code} · ${getEffective(targetScheme).title}`;
 
     const el = document.getElementById('viewQuestions');
     el.innerHTML = `
@@ -2358,7 +3650,6 @@
         <div class="summary-strip">
           <span class="stat-pill accent-green"><span>Прогресс:</span><span class="sp-val mono">${answeredCount} / ${visiblePool.length} (${pctDone}%)</span></span>
           <span class="stat-pill accent-amber"><span>Повторно обсудить:</span><span class="sp-val mono">${revisitCount}</span></span>
-          <button class="btn primary sm" id="btnExportAgenda">${ico('copy', 13)} Повестка партнёру</button>
         </div>
       </div>
 
@@ -2371,7 +3662,7 @@
             <label style="font-size:12px; font-weight:700; color:var(--text-soft); text-transform:uppercase;">Объект опроса:</label>
             <select id="qContextSelect" class="fee-select" style="width:auto; min-width:290px; padding:7px 11px; font-weight:600;">
               <option value="paygine" ${ctx === 'paygine' ? 'selected' : ''}>Paygine — эталонный опросный лист (62 вопроса)</option>
-              ${allSchemes.map(s => `<option value="${s.id}" ${ctx === s.id ? 'selected' : ''}>${esc(s.code)} · ${esc(s.shortTitle)} (портированный лист)</option>`).join('')}
+              ${allSchemes.map(s => `<option value="${s.id}" ${ctx === s.id ? 'selected' : ''}>${esc(s.code)} · ${esc(getEffective(s).shortTitle)} (портированный лист)</option>`).join('')}
             </select>
             ${ctx !== 'paygine' ? `
               <label style="font-size:12.5px; color:var(--text-muted); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
@@ -2509,11 +3800,6 @@
       saveStore(); renderQuestionsView();
     });
 
-    document.getElementById('btnExportAgenda').addEventListener('click', () => {
-      const text = STAGE2B.buildPartnerAgendaText(ctxTitle, allQ, answers);
-      openTextExportModal(`Повестка к переговорам · ${ctxTitle}`, text, `agenda-${ctx}.txt`);
-    });
-
     el.querySelectorAll('[data-qcat]').forEach(b => b.addEventListener('click', () => { ui.qCat = b.dataset.qcat; renderQuestionsView(); }));
     document.getElementById('qSearchInput').addEventListener('input', (e) => { ui.qSearch = e.target.value; renderQuestionsView(); });
     document.getElementById('qStatusFilter').addEventListener('change', (e) => { ui.qStatus = e.target.value; renderQuestionsView(); });
@@ -2552,9 +3838,10 @@
     const todayIso = new Date().toISOString().slice(0, 10);
     const flat = [];
     allSchemes.forEach(s => {
+      const se = getEffective(s);
       (store.comments[s.id] || []).forEach(c => {
         if (c.hidden) return;
-        flat.push(Object.assign({}, c, { schemeId: s.id, schemeCode: s.code, schemeShort: s.shortTitle, schemeTitle: s.title }));
+        flat.push(Object.assign({}, c, { schemeId: s.id, schemeCode: s.code, schemeShort: se.shortTitle, schemeTitle: se.title }));
       });
     });
 
@@ -2710,7 +3997,7 @@
         <div class="cmp-pick-grid">
           ${all.map(s => {
             const on = store.compareIds.includes(s.id);
-            return `<button class="chip ${on ? 'active' : ''}" data-cmptog="${esc(s.id)}">${esc(s.code)} · ${esc(s.shortTitle)}</button>`;
+            return `<button class="chip ${on ? 'active' : ''}" data-cmptog="${esc(s.id)}">${esc(s.code)} · ${esc(getEffective(s).shortTitle)}</button>`;
           }).join('')}
         </div>
       </div>
@@ -2733,7 +4020,7 @@
             <thead>
               <tr>
                 <th>Параметр</th>
-                ${rows.map(r => `<th><button class="btn sm ghost" style="padding:0; font-weight:700; color:var(--heading);" data-cmpopen="${esc(r.scheme.id)}">${esc(r.code)} · ${esc(r.scheme.shortTitle)} →</button></th>`).join('')}
+                ${rows.map(r => `<th><button class="btn sm ghost" style="padding:0; font-weight:700; color:var(--heading);" data-cmpopen="${esc(r.scheme.id)}">${esc(r.code)} · ${esc(r.eff.shortTitle)} →</button></th>`).join('')}
               </tr>
             </thead>
             <tbody>
@@ -2824,7 +4111,6 @@
   document.getElementById('btnPrevScheme').addEventListener('click', () => stepScheme(-1));
   document.getElementById('btnNextScheme').addEventListener('click', () => stepScheme(1));
   document.getElementById('btnComments').addEventListener('click', () => openCommentsDrawer('Вся схема'));
-  document.getElementById('btnDemoMode').addEventListener('click', () => { store.demoMode = !store.demoMode; saveStore(); renderAll(); });
   document.getElementById('btnOnePage').addEventListener('click', () => {
     const html = buildOnePageHtml();
     document.getElementById('onePageHost').innerHTML = html;
