@@ -204,12 +204,118 @@
     if (changed) saveStore();
   }
 
+  // ---------- ООО «Мост» Entity Presets (Name · Jurisdiction · Type · Function · Legal Basis) ----------
+  const MOST_PRESETS = [
+    {
+      id: 'rf_tech',
+      label: 'ООО «Мост» · РФ · Техпартнёр',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'Техпартнёр',
+      routeFunction: 'Клиентский UI, передача API-ордеров и первичный KYC',
+      method: 'IT-платформа / API (0 ₽ на свой счёт)',
+      legalBasis: 'Технологический / IT-договор с банком'
+    },
+    {
+      id: 'rf_bpa',
+      label: 'ООО «Мост» · РФ · БПА / Агент',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'БПА / Агент банка',
+      routeFunction: 'Приём поручений, идентификация и агентское сопровождение',
+      method: 'Агентский контур / СБП · 161-ФЗ',
+      legalBasis: 'Договор банковского платёжного агента (161-ФЗ)'
+    },
+    {
+      id: 'rf_wl',
+      label: 'ООО «Мост» · РФ · White Label',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'White Label партнёр',
+      routeFunction: 'Финансовое приложение под брендом МОСТ на базе банка РФ',
+      method: 'White Label / Banking-as-a-Service API',
+      legalBasis: 'Партнёрский White Label договор с банком РФ'
+    },
+    {
+      id: 'rf_agg',
+      label: 'ООО «Мост» · РФ · Платёжный агрегатор',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'Платёжный агрегатор',
+      routeFunction: 'Агрегация фиатных платежей и маршрутизация по банкам',
+      method: 'Платёжный шлюз / СБП / реестры',
+      legalBasis: 'Договор платёжного агрегатора (161-ФЗ)'
+    },
+    {
+      id: 'rf_rnko',
+      label: 'ООО «Мост» · РФ · РНКО / НКО',
+      title: 'ООО «Мост» (РНКО)',
+      jurisdiction: 'РФ',
+      type: 'РНКО / НКО',
+      routeFunction: 'Собственный расчётный контур, эл. кошельки и переводы',
+      method: 'Прямые корсчета / СБП / клиринг',
+      legalBasis: 'Лицензия ЦБ РФ (РНКО / НКО)'
+    },
+    {
+      id: 'kg_po',
+      label: 'ОсОО «Мост» · Кыргызстан · Плат. орг.',
+      title: 'ОсОО «Мост»',
+      jurisdiction: 'Кыргызстан',
+      type: 'Платёжная организация',
+      routeFunction: 'Приём и распределение платежей на стороне КР',
+      method: 'Локальные рельсы КР / API банков КР',
+      legalBasis: 'Лицензия платёжной организации НБКР'
+    },
+    {
+      id: 'kg_tech',
+      label: 'ОсОО «Мост» · Кыргызстан · Техпартнёр',
+      title: 'ОсОО «Мост»',
+      jurisdiction: 'Кыргызстан',
+      type: 'Техпартнёр',
+      routeFunction: 'Технологическая витрина, сверка и интеграция банков КР',
+      method: 'API-шлюз / реестры (без хранения денег)',
+      legalBasis: 'Технологический договор (КР)'
+    },
+    {
+      id: 'ab_llc',
+      label: 'ООО «Мост» · Абхазия · Агент / Техпартнёр',
+      title: 'ООО «Мост»',
+      jurisdiction: 'Абхазия',
+      type: 'Агент / Техпартнёр',
+      routeFunction: 'Локальное сопровождение и клиентский контур в РА',
+      method: 'Агентский / IT-контур · RUB',
+      legalBasis: 'Агентский / технологический договор (РА)'
+    },
+    {
+      id: 'so_llc',
+      label: 'ООО «Мост» · Ю. Осетия · Агент / Техпартнёр',
+      title: 'ООО «Мост»',
+      jurisdiction: 'Южная Осетия',
+      type: 'Агент / Техпартнёр',
+      routeFunction: 'Локальное сопровождение и клиентский контур в РЮО',
+      method: 'Агентский / IT-контур · RUB',
+      legalBasis: 'Агентский / технологический договор (РЮО)'
+    }
+  ];
+
+  const ENTITY_TYPE_SUGGESTIONS = [
+    'Техпартнёр', 'Брокер', 'Банк-партнёр', 'Банк-получатель', 'БПА / Агент банка',
+    'White Label партнёр', 'Платёжная система', 'Платёжный агрегатор',
+    'Платёжная организация', 'РНКО / НКО', 'Физлицо', 'Личный счёт'
+  ];
+  const JURISDICTION_SUGGESTIONS = ['РФ', 'Кыргызстан', 'Абхазия', 'Южная Осетия'];
+
+  function getMostPreset(id) {
+    return MOST_PRESETS.find(x => x.id === id) || MOST_PRESETS[0];
+  }
+
   // Runtime transient UI state (hydrated from persistent store)
   const initPref = (store.schemePrefs && store.schemePrefs[store.activeSchemeId]) || {};
   const ui = {
     variantIdx: Number(initPref.variantIdx) || 0,
     direction: initPref.direction || 'in',
     mostMode: initPref.mostMode || 'without',
+    mostPreset: initPref.mostPreset || 'rf_tech',
     selectedNode: 'partner',
     layers: Object.assign({ money: true, api: true, fee: true, contract: true }, store.layers || {}),
     simExpanded: false,
@@ -259,7 +365,8 @@
     store.schemePrefs[store.activeSchemeId] = {
       variantIdx: ui.variantIdx,
       direction: ui.direction,
-      mostMode: ui.mostMode
+      mostMode: ui.mostMode,
+      mostPreset: ui.mostPreset
     };
     store.layers = Object.assign({}, ui.layers);
     saveStore();
@@ -539,27 +646,30 @@
           agreements: 'Клиентская оферта'
         }
       },
-      platform: {
-        id: 'platform', icon: isWithMost ? 'bridge' : 'building',
-        type: isWithMost ? 'Техпартнёр / МОСТ' : 'Брокер',
-        jurisdiction: isWithMost ? (eff.jurisdictions[0] || 'РФ') : 'Кыргызстан',
-        title: isWithMost ? 'ООО «Пример» (МОСТ)' : 'ОсОО «АльфаБрокер»',
-        routeFunction: isWithMost ? 'Клиентский интерфейс, маршрутизация ордеров и KYC' : 'Онбординг, сверка ФИО (РФ = КР) и ордер',
-        method: isWithMost ? 'API / White Label / Агентский слой' : 'Прямая схема (без МОСТА) · API',
-        legalBasis: isWithMost ? 'Технологический / агентский договор' : 'Брокерский договор (КР)',
-        meta: {
-          title: isWithMost ? 'ООО «Пример» (МОСТ)' : 'ОсОО «АльфаБрокер»',
-          jurisdiction: isWithMost ? (eff.jurisdictions[0] || 'РФ') : 'Кыргызстан',
-          role: isWithMost ? scheme.roleMostWith : scheme.roleMostWithout,
-          legalStatus: isWithMost ? 'ООО · IT-компания / Агент / White Label' : 'Брокер (лицензия КР)',
-          moneyIn: isWithMost ? 'Оптимально: 0 ₽ на себя (только IT/UI и ордера)' : 'Отдельный этап: пополнение брокерского счёта из банка КР',
-          moneyOut: isWithMost ? 'Платёжные инструкции / API-ордера' : 'Вывод по поручению клиента',
-          legalBasis: isWithMost ? 'Технологический / агентский договор с партнёром' : 'Брокерский договор (КР)',
-          fee: `Наша маржа: ${fmt(calc.marginPct, 2)}% (${fmtRub(calc.opProfitDay)}/д)`,
-          openQuestions: isWithMost ? 'Окупает ли добавление юрлица МОСТ его юридический и комиссионный оверхед?' : 'Нужна ли российская IT-обвязка для договора с банком РФ?',
-          agreements: scheme.statusNote
-        }
-      },
+      platform: (() => {
+        const mp = getMostPreset(ui.mostPreset);
+        return {
+          id: 'platform', icon: isWithMost ? 'bridge' : 'building',
+          type: isWithMost ? mp.type : 'Брокер',
+          jurisdiction: isWithMost ? mp.jurisdiction : 'Кыргызстан',
+          title: isWithMost ? mp.title : 'ОсОО «АльфаБрокер»',
+          routeFunction: isWithMost ? mp.routeFunction : 'Онбординг, сверка ФИО (РФ = КР) и ордер',
+          method: isWithMost ? mp.method : 'Прямая схема (без МОСТА) · API',
+          legalBasis: isWithMost ? mp.legalBasis : 'Брокерский договор (КР)',
+          meta: {
+            title: isWithMost ? mp.title : 'ОсОО «АльфаБрокер»',
+            jurisdiction: isWithMost ? mp.jurisdiction : 'Кыргызстан',
+            role: isWithMost ? `${mp.routeFunction}. ${scheme.roleMostWith}` : scheme.roleMostWithout,
+            legalStatus: isWithMost ? `${mp.type} (${mp.jurisdiction})` : 'Брокер (лицензия КР)',
+            moneyIn: isWithMost ? 'Оптимально: 0 ₽ на себя (только IT/UI и ордера)' : 'Отдельный этап: пополнение брокерского счёта из банка КР',
+            moneyOut: isWithMost ? 'Платёжные инструкции / API-ордера' : 'Вывод по поручению клиента',
+            legalBasis: isWithMost ? mp.legalBasis : 'Брокерский договор (КР)',
+            fee: `Наша маржа: ${fmt(calc.marginPct, 2)}% (${fmtRub(calc.opProfitDay)}/д)`,
+            openQuestions: isWithMost ? 'Окупает ли добавление юрлица ООО «Мост» его юридический и комиссионный оверхед?' : 'Нужна ли российская IT-обвязка для договора с банком РФ?',
+            agreements: scheme.statusNote
+          }
+        };
+      })(),
       partner: {
         id: 'partner', icon: 'landmark',
         type: inferPartnerType(variant),
@@ -1130,19 +1240,33 @@
         </section>
       ` : ''}
 
-      <!-- Block 2: Hero Interactive SVG Stage with Inline Layer Filter -->
-      <section class="card">
+      <!-- Block 2: Hero Interactive SVG Stage with Compact Direction, ООО «Мост» & Layer Filter -->
+      <section class="card" style="overflow:visible;">
         <div class="card-header">
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+          <div class="card-compact-controls">
             ${scheme.variants.length > 1 ? `
               <div class="segmented" id="variantSwitcher">
                 ${scheme.variants.map((v, i) => `<button class="seg-btn ${i === ui.variantIdx ? 'active' : ''}" data-v="${i}">${esc(cleanText(v.label))}</button>`).join('')}
               </div>
             ` : `<span style="font-size:13.5px; font-weight:600; color:var(--heading);">${esc(cleanText(variant.label))}</span>`}
-            <button class="btn sm ghost" id="btnQuickMode" title="Изменить Ввод/Вывод или МОСТ в настройках">
-              ${ico(ui.direction === 'out' ? 'arrowUp' : 'arrowDown', 13)}
-              ${ui.direction === 'out' ? 'Вывод' : 'Ввод'} · ${ui.mostMode === 'with' ? 'С МОСТОМ' : 'Без МОСТА'}
-            </button>
+
+            <!-- Compact Direction Switcher right in the Card -->
+            <div class="mini-seg" id="cardDirSwitch" title="Направление перевода">
+              <button type="button" class="mini-seg-btn ${ui.direction === 'in' ? 'active' : ''}" data-cdir="in">${ico('arrowDown', 12)} Ввод</button>
+              <button type="button" class="mini-seg-btn ${ui.direction === 'out' ? 'active-amber' : ''}" data-cdir="out">${ico('arrowUp', 12)} Вывод</button>
+            </div>
+
+            <!-- Compact ООО «Мост» Switcher + Type Selector right in the Card -->
+            <div class="mini-seg" id="cardMostSwitch" title="Участие ООО «Мост»">
+              <button type="button" class="mini-seg-btn ${ui.mostMode === 'without' ? 'active' : ''}" data-cmost="without">Без МОСТА</button>
+              <button type="button" class="mini-seg-btn ${ui.mostMode === 'with' ? 'active-amber' : ''}" data-cmost="with">${ico('bridge', 12)} ООО «Мост»</button>
+            </div>
+
+            ${ui.mostMode === 'with' ? `
+              <select id="cardMostPreset" class="most-type-select" title="Тип и юрисдикция ООО «Мост»">
+                ${MOST_PRESETS.map(mp => `<option value="${mp.id}" ${mp.id === ui.mostPreset ? 'selected' : ''}>${esc(mp.label)}</option>`).join('')}
+              </select>
+            ` : ''}
           </div>
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
             <!-- Inline Layer Filter right on the Canvas -->
@@ -1718,8 +1842,17 @@
       saveStore(); renderAll();
     });
 
-    const btnQuickMode = document.getElementById('btnQuickMode');
-    if (btnQuickMode) btnQuickMode.addEventListener('click', openSettingsDrawer);
+    // Compact Direction & ООО «Мост» controls right inside the card
+    document.querySelectorAll('#cardDirSwitch [data-cdir]').forEach(b => b.addEventListener('click', () => {
+      ui.direction = b.dataset.cdir; persistSchemePref(); renderSingleView();
+    }));
+    document.querySelectorAll('#cardMostSwitch [data-cmost]').forEach(b => b.addEventListener('click', () => {
+      ui.mostMode = b.dataset.cmost; persistSchemePref(); renderSingleView();
+    }));
+    const mpSel = document.getElementById('cardMostPreset');
+    if (mpSel) mpSel.addEventListener('change', () => {
+      ui.mostPreset = mpSel.value; persistSchemePref(); renderSingleView();
+    });
 
     const pillStatus = document.getElementById('pillStatus');
     if (pillStatus) pillStatus.addEventListener('click', () => { ui.schemeEditOpen = true; renderSingleView(); });
@@ -1994,26 +2127,6 @@
         </div>
       </div>
 
-      <!-- DIAGRAM CONTROLS -->
-      <div class="drawer-section">
-        <div class="drawer-label">Направление движения денег</div>
-        <div class="segmented" style="width:100%;" id="setDir">
-          <button class="seg-btn ${ui.direction === 'in' ? 'active-green' : ''}" style="flex:1;" data-dir="in">${ico('arrowDown', 13)} Ввод (РФ → ...)</button>
-          <button class="seg-btn ${ui.direction === 'out' ? 'active-amber' : ''}" style="flex:1;" data-dir="out">${ico('arrowUp', 13)} Обратный вывод</button>
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <div class="drawer-label">Участие проекта МОСТ (фиат без крипты)</div>
-        <div class="segmented" style="width:100%; margin-bottom:8px;" id="setMost">
-          <button class="seg-btn ${ui.mostMode === 'without' ? 'active' : ''}" style="flex:1;" data-most="without">Без МОСТА</button>
-          <button class="seg-btn ${ui.mostMode === 'with' ? 'active' : ''}" style="flex:1;" data-most="with">${ico('bridge', 13)} С МОСТОМ</button>
-        </div>
-        <div style="font-size:12px; color:var(--text-muted); line-height:1.45;">
-          ${esc(ui.mostMode === 'with' ? scheme.roleMostWith : scheme.roleMostWithout)}
-        </div>
-      </div>
-
       <div class="drawer-section">
         <div class="drawer-label">Статусы и решение</div>
         <div class="field-stack" style="border:none; padding:0; margin:0;">
@@ -2123,16 +2236,18 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <div class="editor-field">
               <label>Тип участника</label>
-              <input id="neType" type="text" value="${esc(node.type)}" placeholder="Брокер / Банк / Техпартнёр..." />
+              <input id="neType" type="text" list="entityTypesList" value="${esc(node.type)}" placeholder="Техпартнёр / Брокер / Банк..." />
+              <datalist id="entityTypesList">${ENTITY_TYPE_SUGGESTIONS.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
             </div>
             <div class="editor-field">
               <label>Юрисдикция</label>
-              <input id="neJur" type="text" value="${esc(node.jurisdiction)}" placeholder="Кыргызстан / РФ..." />
+              <input id="neJur" type="text" list="entityJursList" value="${esc(node.jurisdiction)}" placeholder="РФ / Кыргызстан..." />
+              <datalist id="entityJursList">${JURISDICTION_SUGGESTIONS.map(j => `<option value="${esc(j)}">`).join('')}</datalist>
             </div>
           </div>
           <div class="editor-field">
             <label>Название / ФИО</label>
-            <input id="neTitle" type="text" value="${esc(node.title)}" placeholder="ОсОО «АльфаБрокер» / ООО «Пример»" />
+            <input id="neTitle" type="text" value="${esc(node.title)}" placeholder="ООО «Мост» / ОсОО «АльфаБрокер»" />
           </div>
           <div class="editor-field">
             <label>Функция в маршруте (что делает)</label>
@@ -2592,6 +2707,7 @@
     ui.variantIdx = Number(pref.variantIdx) || 0;
     ui.direction = pref.direction || 'in';
     ui.mostMode = pref.mostMode || 'without';
+    ui.mostPreset = pref.mostPreset || 'rf_tech';
     ui.simStep = 0; ui.simScenario = 'ok'; ui.selectedNode = 'partner';
     ui.focusedNode = null; ui.schemeEditOpen = false; ui.layerFilterOpen = false;
     saveStore(); renderAll();
