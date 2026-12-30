@@ -217,6 +217,16 @@
       legalBasis: 'Технологический / IT-договор с банком'
     },
     {
+      id: 'rf_itop',
+      label: 'ООО «Мост» · РФ · IT-оператор',
+      title: 'ООО «Мост»',
+      jurisdiction: 'РФ',
+      type: 'IT-оператор',
+      routeFunction: 'Оператор клиентского интерфейса, маршрутизация заявок и KYC',
+      method: 'IT-платформа / API / реестры (без хранения денег)',
+      legalBasis: 'Договор IT-оператора и технологического сопровождения'
+    },
+    {
       id: 'rf_bpa',
       label: 'ООО «Мост» · РФ · БПА / Агент',
       title: 'ООО «Мост»',
@@ -299,7 +309,7 @@
   ];
 
   const ENTITY_TYPE_SUGGESTIONS = [
-    'Техпартнёр', 'Брокер', 'Банк-партнёр', 'Банк-получатель', 'БПА / Агент банка',
+    'Техпартнёр', 'IT-оператор', 'Брокер', 'Банк-партнёр', 'Банк-получатель', 'БПА / Агент банка',
     'White Label партнёр', 'Платёжная система', 'Платёжный агрегатор',
     'Платёжная организация', 'РНКО / НКО', 'Физлицо', 'Личный счёт'
   ];
@@ -355,6 +365,7 @@
     exportFileName: 'export.txt',
     palMenuOpen: false,
     layerFilterOpen: false,
+    showFlowLabels: false, // Default: clean minimalist pins + hover tooltips in design-system colors
     focusedNode: null,
     schemeEditOpen: false,
     nodeEditMode: false
@@ -897,7 +908,76 @@
     `;
   }
 
-  // ---------- Render SVG Diagram (Uniform 4-Zone Cards + Distinct Layer Badge Types + Focus Dimming) ----------
+  // ---------- Render Compact Flow Pin (Tooltip trigger) OR Full Label ----------
+  function renderFlowPin(cfg) {
+    // cfg: { x, y, w, h, kind, shortLabel, title, sub, route, pillFilter, isFull, fullW, fullH, fullLine2, isWarn }
+    const dataAttrs = `data-tip-kind="${esc(cfg.kind)}" data-tip-title="${esc(cfg.title)}" data-tip-sub="${esc(cfg.sub || '')}" data-tip-route="${esc(cfg.route || '')}"`;
+    const cx = cfg.x, cy = cfg.y;
+
+    if (!cfg.isFull) {
+      const w = cfg.w || 52, h = cfg.h || 22;
+      const rx0 = cx - w / 2, ry0 = cy - h / 2;
+      if (cfg.kind === 'contract' || cfg.kind === 'warn') {
+        const col = cfg.kind === 'warn' ? 'var(--rose)' : 'var(--violet)';
+        const brd = cfg.kind === 'warn' ? 'var(--rose-border)' : 'var(--violet-border)';
+        return `
+          <g class="flow-pin" ${dataAttrs} ${cfg.pillFilter || ''}>
+            <rect class="pin-bg" x="${rx0}" y="${ry0}" width="${w}" height="${h}" rx="4" fill="var(--node-bg)" stroke="${brd}" stroke-width="1.15" />
+            <rect x="${rx0}" y="${ry0}" width="3.5" height="${h}" rx="1" fill="${col}" />
+            <text x="${cx + 2}" y="${cy + 4}" text-anchor="middle" fill="${col}" font-size="10.2" font-weight="700">${esc(cfg.shortLabel)}</text>
+          </g>
+        `;
+      }
+      if (cfg.kind === 'api' || cfg.kind === 'kycapi') {
+        return `
+          <g class="flow-pin" ${dataAttrs}>
+            <rect class="pin-bg" x="${rx0}" y="${ry0}" width="${w}" height="${h}" rx="5" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="${cfg.kind === 'kycapi' ? 'none' : '3.5 2'}" stroke-width="1.05" />
+            ${cfg.kind === 'kycapi' ? `<rect x="${rx0 + 2.5}" y="${ry0 + 2.5}" width="28" height="${h - 5}" rx="3" fill="var(--api-color)" /><text x="${rx0 + 16.5}" y="${cy + 3.5}" text-anchor="middle" fill="#ffffff" font-size="8.8" font-weight="700" style="font-family:var(--font-mono);">KYC</text><text x="${rx0 + 34 + (w - 36) / 2}" y="${cy + 3.5}" text-anchor="middle" fill="var(--api-color)" font-size="9.5" font-weight="700" style="font-family:var(--font-mono);">API</text>` : `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" fill="var(--api-color)" font-size="9.8" font-weight="700" style="font-family:var(--font-mono);">${esc(cfg.shortLabel)}</text>`}
+          </g>
+        `;
+      }
+      // money pill (clean minimal chip in system palette)
+      return `
+        <g class="flow-pin" ${dataAttrs} ${cfg.pillFilter || ''}>
+          <rect class="pin-bg" x="${rx0}" y="${ry0}" width="${w}" height="${h}" rx="11" fill="var(--node-bg)" stroke="var(--emerald-border)" stroke-width="1.15" />
+          <text x="${cx}" y="${cy + 3.8}" text-anchor="middle" fill="var(--emerald)" font-size="10.5" font-weight="700">${esc(cfg.shortLabel)}</text>
+        </g>
+      `;
+    }
+
+    // Expanded Full Label Mode (optional toggle in Layer Filter)
+    const fw = cfg.fullW || 176, fh = cfg.fullH || (cfg.fullLine2 ? 40 : 26);
+    const fx = cx - fw / 2, fy = cy - fh / 2;
+    if (cfg.kind === 'contract' || cfg.kind === 'warn') {
+      const col = cfg.kind === 'warn' ? 'var(--rose)' : 'var(--violet)';
+      const brd = cfg.kind === 'warn' ? 'var(--rose-border)' : 'var(--violet-border)';
+      return `
+        <g class="flow-pin" ${dataAttrs} ${cfg.pillFilter || ''}>
+          <rect class="pin-bg" x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="4" fill="var(--node-bg)" stroke="${brd}" stroke-width="1.2" />
+          <rect x="${fx}" y="${fy}" width="4" height="${fh}" rx="1" fill="${col}" />
+          <text x="${cx + 2}" y="${cy + 4}" text-anchor="middle" fill="${col}" font-size="10.8" font-weight="700" data-max-w="${fw - 18}">${esc(cfg.title)}</text>
+        </g>
+      `;
+    }
+    if (cfg.kind === 'api' || cfg.kind === 'kycapi') {
+      return `
+        <g class="flow-pin" ${dataAttrs}>
+          <rect class="pin-bg" x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="6" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="4 2.5" stroke-width="1.1" />
+          <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--api-color)" font-size="10.5" font-weight="600" style="font-family:var(--font-mono);" data-max-w="${fw - 16}">${esc(cfg.title)}</text>
+        </g>
+      `;
+    }
+    return `
+      <g class="flow-pin" ${dataAttrs} ${cfg.pillFilter || ''}>
+        <rect class="pin-bg" x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="14" fill="var(--node-bg)" stroke="var(--emerald-border)" stroke-width="1.2" />
+        ${cfg.fullLine2
+          ? `<text x="${cx}" y="${fy + 16}" text-anchor="middle" fill="var(--emerald)" font-size="11.2" font-weight="700" data-max-w="${fw - 16}">${esc(cfg.title)}</text><text x="${cx}" y="${fy + 31}" text-anchor="middle" fill="var(--text-muted)" font-size="10.4" data-max-w="${fw - 16}">${esc(cfg.fullLine2)}</text>`
+          : `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--emerald)" font-size="11.2" font-weight="700" data-max-w="${fw - 16}">${esc(cfg.title)}</text>`}
+      </g>
+    `;
+  }
+
+  // ---------- Render SVG Diagram (Uniform 4-Zone Cards + Clean Minimalist Tooltip Pins + Focus Dimming) ----------
   function renderSvgHtml(scheme, variant, nodes, calc, idPrefix) {
     const p = idPrefix || 'sc';
     const eff = getEffective(scheme);
@@ -913,10 +993,12 @@
     const isHyp = eff.isHypothesis;
     const warnClass = isHyp ? 'warn-node' : '';
     const hasFocus = Boolean(ui.focusedNode) && p === 'sc';
+    const isFull = Boolean(ui.showFlowLabels);
     const lnkCls = (arr) => {
       if (!hasFocus) return 'flow-link-group';
       return 'flow-link-group' + (arr.includes(ui.focusedNode) ? ' focused-link' : '');
     };
+    const rArrow = isOut ? ' ← ' : ' → ';
 
     return `
       <svg id="${p === 'sc' ? 'schemeSvg' : p + 'Svg'}" class="flow-svg ${hasFocus ? 'has-focus' : ''}" viewBox="0 0 1240 486" xmlns="http://www.w3.org/2000/svg">
@@ -949,103 +1031,126 @@
         <rect class="svg-bg-clear" x="756" y="14" width="470" height="458" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--border)'}" stroke-dasharray="5 5" />
         <text x="774" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="432">${esc(cleanText(scheme.rightZone))}</text>
 
-        <!-- Cross-border Pill Badge (Counterparty/Rail style) -->
-        <g class="${lnkCls(['partner', 'target_bank'])}" ${pillFilter}>
-          <rect x="734" y="196" width="136" height="27" rx="13.5" fill="var(--node-bg)" stroke="${isHyp ? 'var(--violet)' : 'var(--primary-border)'}" />
-          <text x="802" y="214" text-anchor="middle" fill="${isHyp ? 'var(--violet)' : 'var(--primary)'}" font-size="11.5" font-weight="700" data-max-w="122">${esc(cleanText(crossText))}</text>
-        </g>
-
-        <!-- LAYER 1: DOCUMENTS / CONTRACTS (Rectangular Document Badge with left accent bar) -->
+        <!-- LAYER 1: DOCUMENTS / CONTRACTS -->
         <g data-flow-layer="contract" style="opacity:${ui.layers.contract ? '1' : '0.07'}">
           <g class="${lnkCls(['partner', 'target_bank'])}">
             <path id="path-unconf-1" class="flow-path ${isHyp ? 'unconfirmed' : 'contract'}" d="M 581 102 C 581 62, 720 44, 886 64" ${isHyp ? `marker-end="url(#${p}_arrowRose)"` : `marker-end="url(#${p}_arrowViolet)"`} />
-            <g ${pillFilter}>
-              <rect x="506" y="45" width="214" height="28" rx="4" fill="var(--node-bg)" stroke="${isHyp ? 'var(--rose-border)' : 'var(--violet-border)'}" stroke-width="1.2" />
-              <rect x="506" y="45" width="4" height="28" rx="1" fill="${isHyp ? 'var(--rose)' : 'var(--violet)'}" />
-              ${svgIco('file', 516, 53, isHyp ? 'var(--rose)' : 'var(--violet)', 12)}
-              <text x="534" y="63" fill="${isHyp ? 'var(--rose)' : 'var(--violet)'}" font-size="11" font-weight="700" data-max-w="176">${isHyp ? 'Гипотеза: договор не подтверждён' : 'Договор / корсчёт (док.)'}</text>
-            </g>
+            ${renderFlowPin({
+              x: 690, y: 58, w: isHyp ? 74 : 56, h: 22,
+              kind: isHyp ? 'warn' : 'contract',
+              shortLabel: isHyp ? 'Гипотеза' : 'Договор',
+              title: isHyp ? 'Гипотеза: договорной контур не подтверждён' : 'Договорной контур / корсчёт',
+              sub: isHyp ? 'Требуется подтверждение прямых рельсов и условий с банками.' : eff.legalBasis,
+              route: `${nodes.partner.title} ↔ ${nodes.target_bank.title}`,
+              pillFilter, isFull, fullW: 214, fullH: 26
+            })}
           </g>
         </g>
 
-        <!-- LAYER 2: KYC & API (Dashed Mono Technical Badges + Dual-Part KYC+API Badge) -->
+        <!-- LAYER 2: KYC & API (Clean compact pins -> rich design-system tooltip on hover) -->
         <g data-flow-layer="api" style="opacity:${ui.layers.api ? '1' : '0.07'}">
-          <!-- Hybrid KYC + API ("Оба"): Dual-part badge (filled KYC tag + dashed API body) -->
           <g class="${lnkCls(['client_rf', 'platform'])}">
             <path id="path-api-1" class="flow-path api" d="M 140 176 L 140 288" marker-end="url(#${p}_arrowBlue)" />
-            <g>
-              <rect x="24" y="216" width="232" height="28" rx="6" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="4 2.5" stroke-width="1.2" />
-              <rect x="28" y="220" width="42" height="20" rx="4" fill="var(--api-color)" />
-              <text x="49" y="234" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="700" style="font-family:var(--font-mono);">KYC</text>
-              <text x="77" y="234" fill="var(--api-color)" font-size="10.8" font-weight="600" style="font-family:var(--font-mono);" data-max-w="172">API · Заявка + ФИО = счёт</text>
-            </g>
+            ${renderFlowPin({
+              x: 140, y: 232, w: 68, h: 22,
+              kind: 'kycapi',
+              shortLabel: 'KYC · API',
+              title: 'Заявка + KYC (ФИО РФ = счёт)',
+              sub: 'Идентификация отправителя и проверка совпадения ФИО с владельцем счёта.',
+              route: `${nodes.client_rf.title} → ${nodes.platform.title}`,
+              isFull, fullW: 216, fullH: 26
+            })}
           </g>
 
-          <!-- Pure API Badge (dashed mono) -->
           <g class="${lnkCls(['platform', 'partner'])}">
             <path id="path-api-2" class="flow-path api" d="M 258 334 C 334 334, 370 230, 442 220" marker-end="url(#${p}_arrowBlue)" />
-            <g>
-              <rect x="266" y="254" width="174" height="26" rx="6" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="4 2.5" stroke-width="1.1" />
-              <text x="353" y="271" text-anchor="middle" fill="var(--api-color)" font-size="10.8" font-weight="600" style="font-family:var(--font-mono);" data-max-w="158">API · Ордер + KYC</text>
-            </g>
+            ${renderFlowPin({
+              x: 352, y: 274, w: 46, h: 20,
+              kind: 'api',
+              shortLabel: 'API',
+              title: 'API-ордер + KYC-пакет',
+              sub: 'Передача платёжного поручения, реквизитов получателя и данных KYC.',
+              route: `${nodes.platform.title} → ${nodes.partner.title}`,
+              isFull, fullW: 168, fullH: 24
+            })}
           </g>
 
-          <!-- Pure Webhook Badge (dashed mono) -->
           <g class="${lnkCls(['partner', 'platform'])}">
             <path id="path-api-3" class="flow-path api" d="M 446 254 C 386 300, 344 370, 262 370" marker-end="url(#${p}_arrowBlue)" />
-            <g>
-              <rect x="266" y="374" width="174" height="26" rx="6" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="4 2.5" stroke-width="1.1" />
-              <text x="353" y="391" text-anchor="middle" fill="var(--api-color)" font-size="10.8" font-weight="600" style="font-family:var(--font-mono);" data-max-w="158">WEBHOOK · Реестр</text>
-            </g>
+            ${renderFlowPin({
+              x: 352, y: 344, w: 46, h: 20,
+              kind: 'api',
+              shortLabel: 'WH',
+              title: 'Webhook: статус и реестр',
+              sub: 'Асинхронное уведомление о статусе платежа, холдах 115-ФЗ и сверке реестра.',
+              route: `${nodes.partner.title} → ${nodes.platform.title}`,
+              isFull, fullW: 168, fullH: 24
+            })}
           </g>
 
-          <!-- Return API confirmation -->
           <g class="${lnkCls(['dest_account', 'platform'])}">
             <path id="path-api-4" class="flow-path api" d="M 1048 416 L 1048 438 Q 1048 446, 1036 446 L 160 446 Q 140 446, 140 426 L 140 416" marker-end="url(#${p}_arrowBlue)" />
-            <g>
-              <rect x="492" y="432" width="286" height="26" rx="6" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="4 2.5" stroke-width="1.1" />
-              <text x="635" y="449" text-anchor="middle" fill="var(--api-color)" font-size="10.8" font-weight="600" style="font-family:var(--font-mono);" data-max-w="266">API · Подтверждение статуса и сверка</text>
-            </g>
+            ${renderFlowPin({
+              x: 635, y: 446, w: 62, h: 20,
+              kind: 'api',
+              shortLabel: 'API · ✓',
+              title: 'Подтверждение статуса и сверка (API)',
+              sub: 'Финальное подтверждение зачисления на счёт клиента и закрытие ордера.',
+              route: `${nodes.dest_account.title} → ${nodes.platform.title}`,
+              isFull, fullW: 256, fullH: 24
+            })}
           </g>
         </g>
 
-        <!-- LAYER 3: MONEY / COUNTERPARTY FLOW (Solid Rounded Pills) -->
+        <!-- LAYER 3: MONEY / COUNTERPARTY FLOW (Clean minimalist chips -> rich hover tooltip) -->
         <g data-flow-layer="money" style="opacity:${ui.layers.money ? '1' : '0.07'}">
           <g class="${lnkCls(['client_rf', 'partner'])}">
             <path id="path-money-1" class="flow-path money" d="M 258 112 C 322 112, 366 154, 442 154" ${m1End} />
-            <g ${pillFilter}>
-              <rect x="266" y="56" width="174" height="42" rx="14" fill="var(--node-bg)" stroke="var(--emerald-border)" stroke-width="1.2" />
-              <text x="353" y="74" text-anchor="middle" fill="var(--emerald)" font-size="11.5" font-weight="700" data-max-w="156">${esc(cleanText(isOut ? 'Выплата RUB в РФ' : variant.railInTitle))}</text>
-              <text x="353" y="90" text-anchor="middle" fill="var(--text-muted)" font-size="10.8" data-max-w="156">${esc(cleanText(variant.railInSub))}</text>
-            </g>
+            ${renderFlowPin({
+              x: 348, y: 132, w: 54, h: 22,
+              kind: 'money',
+              shortLabel: isOut ? '← RUB' : 'RUB ₽',
+              title: cleanText(isOut ? 'Выплата RUB в РФ' : variant.railInTitle),
+              sub: cleanText(variant.railInSub),
+              route: `${nodes.client_rf.title}${rArrow}${nodes.partner.title}`,
+              pillFilter, isFull, fullW: 172, fullH: 40, fullLine2: cleanText(variant.railInSub)
+            })}
           </g>
 
           <g class="${lnkCls(['partner', 'target_bank'])}">
             <path id="path-money-2" class="flow-path money" d="M 716 154 C 782 154, 818 116, 882 116" ${m2End} />
-            <g ${pillFilter}>
-              <rect x="724" y="49" width="154" height="42" rx="14" fill="var(--node-bg)" stroke="var(--emerald-border)" stroke-width="1.2" />
-              <text x="801" y="67" text-anchor="middle" fill="var(--emerald)" font-size="11.5" font-weight="700" data-max-w="138">${esc(cleanText(isOut ? 'Обратный RUB' : variant.railCrossTitle))}</text>
-              <text x="801" y="83" text-anchor="middle" fill="var(--text-muted)" font-size="10.8" data-max-w="138">${esc(cleanText(variant.railCrossSub))}</text>
-            </g>
+            ${renderFlowPin({
+              x: 800, y: 134, w: 76, h: 22,
+              kind: 'money',
+              shortLabel: cleanText(crossText).replace(/\s*\([^)]*\)/, ''),
+              title: cleanText(isOut ? 'Обратный перевод RUB' : variant.railCrossTitle),
+              sub: `${cleanText(variant.railCrossSub)} · ${cleanText(crossText)}`,
+              route: `${nodes.partner.title}${rArrow}${nodes.target_bank.title}`,
+              pillFilter, isFull, fullW: 162, fullH: 40, fullLine2: cleanText(variant.railCrossSub)
+            })}
           </g>
 
           <g class="${lnkCls(['target_bank', 'dest_account'])}">
             <path id="path-money-3" class="flow-path money" d="M 1048 184 L 1048 286" ${m3End} />
-            <g ${pillFilter}>
-              <rect x="946" y="220" width="204" height="28" rx="14" fill="var(--node-bg)" stroke="var(--emerald-border)" stroke-width="1.2" />
-              <text x="1048" y="238" text-anchor="middle" fill="var(--emerald)" font-size="11.5" font-weight="700" data-max-w="186">${isOut ? 'Списание RUB на возврат' : 'RUB → RUB (без FX-потерь)'}</text>
-            </g>
+            ${renderFlowPin({
+              x: 1048, y: 234, w: 58, h: 22,
+              kind: 'money',
+              shortLabel: isOut ? 'Возврат' : '0% FX',
+              title: isOut ? 'Списание RUB на обратный возврат' : 'RUB → RUB (без FX-потерь)',
+              sub: isOut ? 'Списание со счёта клиента для возврата в РФ.' : 'Зачисление в рублях напрямую без двойной конвертации.',
+              route: `${nodes.target_bank.title}${rArrow}${nodes.dest_account.title}`,
+              pillFilter, isFull, fullW: 196, fullH: 26
+            })}
           </g>
         </g>
 
-        <!-- LAYER 4: FEES (Amber Pill) -->
+        <!-- LAYER 4: FEES (Compact Amber Chip + Tooltip) -->
         <g data-flow-layer="fee" style="opacity:${ui.layers.fee ? '1' : '0.07'}">
           <g class="${lnkCls(['partner'])}">
-            <path id="path-fee-1" class="flow-path fee" d="M 581 248 L 581 312" marker-end="url(#${p}_arrowAmber)" />
-            <g ${pillFilter}>
-              <rect x="454" y="314" width="254" height="46" rx="15" fill="var(--node-bg)" stroke="var(--amber-border)" stroke-width="1.4" />
-              <text x="581" y="333" text-anchor="middle" fill="var(--amber)" font-size="12" font-weight="700" data-max-w="236">Себестоимость: ${fmt(calc.effectiveCostPct, 2)}%</text>
-              <text x="581" y="350" text-anchor="middle" fill="var(--text-muted)" font-size="11" data-max-w="236">${esc(fmtRub(calc.totalCostDay))}/д · ${esc(fmtRub(calc.totalCostMon))}/мес</text>
+            <path id="path-fee-1" class="flow-path fee" d="M 581 248 L 581 304" marker-end="url(#${p}_arrowAmber)" />
+            <g class="flow-pin" data-tip-kind="fee" data-tip-title="Себестоимость маршрута: ${fmt(calc.effectiveCostPct, 2)}%" data-tip-sub="${esc(fmtRub(calc.totalCostDay))}/день · ${esc(fmtRub(calc.totalCostMon))}/мес (${eff.econ.workDays} дн.) · ${esc(fmtRub(calc.totalCostYear))}/год" data-tip-route="Оборот: ${fmt(eff.econ.dailyVolMln)} млн ₽/д · ~${fmt(calc.txDay)} оп./д" ${pillFilter}>
+              <rect class="pin-bg" x="488" y="306" width="186" height="36" rx="18" fill="var(--node-bg)" stroke="var(--amber-border)" stroke-width="1.3" />
+              <text x="581" y="328" text-anchor="middle" fill="var(--amber)" font-size="11.5" font-weight="700" data-max-w="168">${fmt(calc.effectiveCostPct, 2)}% · ${esc(fmtRub(calc.totalCostDay))}/д</text>
             </g>
           </g>
         </g>
@@ -1298,6 +1403,13 @@
                       <span class="lf-badge-sample fee">0,30%</span>
                     </button>
                   </div>
+                  <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:11.5px; color:var(--text-muted); font-weight:600;">Подписи на стрелках</span>
+                    <div class="mini-seg" id="flowLabelsMode">
+                      <button type="button" class="mini-seg-btn ${!ui.showFlowLabels ? 'active' : ''}" data-flmode="tip">Тултипы</button>
+                      <button type="button" class="mini-seg-btn ${ui.showFlowLabels ? 'active' : ''}" data-flmode="full">Все</button>
+                    </div>
+                  </div>
                 </div>
               ` : ''}
             </div>
@@ -1316,8 +1428,9 @@
               <button class="btn sm" id="btnClearFocus">Показать все узлы</button>
             </div>
           ` : ''}
-          <div class="svg-stage ${eff.isHypothesis ? 'is-hypothesis' : ''}">
+          <div class="svg-stage ${eff.isHypothesis ? 'is-hypothesis' : ''}" id="schemeSvgStage">
             ${renderSvgHtml(scheme, variant, nodes, calc)}
+            <div class="flow-tooltip" id="flowTooltip" aria-hidden="true"></div>
           </div>
 
           ${ui.simExpanded ? `
@@ -1801,6 +1914,58 @@
       persistSchemePref();
       renderSingleView();
     }));
+    document.querySelectorAll('#flowLabelsMode [data-flmode]').forEach(b => b.addEventListener('click', () => {
+      ui.showFlowLabels = b.dataset.flmode === 'full';
+      renderSingleView();
+    }));
+
+    // Floating Design-System Tooltip on Flow Pins (hover or click)
+    const stageEl = document.getElementById('schemeSvgStage');
+    const tipEl = document.getElementById('flowTooltip');
+    if (stageEl && tipEl) {
+      const KIND_LABELS = {
+        money: 'Движение денег · RUB',
+        api: 'Технический обмен · API',
+        kycapi: 'KYC + API · Сверка',
+        contract: 'Документы и договоры',
+        warn: 'Гипотеза · Не подтверждено',
+        fee: 'Комиссия и экономика'
+      };
+      const showTip = (pinEl) => {
+        const kind = pinEl.dataset.tipKind || 'money';
+        const title = pinEl.dataset.tipTitle || '';
+        const sub = pinEl.dataset.tipSub || '';
+        const route = pinEl.dataset.tipRoute || '';
+        tipEl.innerHTML = `
+          <span class="ft-kicker ${esc(kind)}">${esc(KIND_LABELS[kind] || 'Поток')}</span>
+          <div class="ft-title">${esc(title)}</div>
+          ${sub ? `<div class="ft-sub">${esc(sub)}</div>` : ''}
+          ${route ? `<div class="ft-route">${esc(route)}</div>` : ''}
+        `;
+        const stRect = stageEl.getBoundingClientRect();
+        const pRect = pinEl.getBoundingClientRect();
+        let left = (pRect.left - stRect.left) + pRect.width / 2 + stageEl.scrollLeft;
+        const top = (pRect.top - stRect.top) + stageEl.scrollTop;
+        const minL = 135, maxL = Math.max(minL, stageEl.scrollWidth - 135);
+        left = Math.max(minL, Math.min(maxL, left));
+        const flip = top < 120;
+        tipEl.style.left = `${left}px`;
+        tipEl.style.top = `${flip ? (top + pRect.height) : top}px`;
+        tipEl.classList.toggle('flip-below', flip);
+        tipEl.classList.add('visible');
+        pinEl.classList.add('active-pin');
+      };
+      const hideTip = (pinEl) => {
+        tipEl.classList.remove('visible');
+        if (pinEl) pinEl.classList.remove('active-pin');
+      };
+      stageEl.querySelectorAll('.flow-pin').forEach(pin => {
+        pin.addEventListener('mouseenter', () => showTip(pin));
+        pin.addEventListener('mouseleave', () => hideTip(pin));
+        pin.addEventListener('click', (e) => { e.stopPropagation(); showTip(pin); });
+      });
+      stageEl.addEventListener('click', () => hideTip());
+    }
 
     // Auto-Answers tab interactions
     const autoQList = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc);
