@@ -400,7 +400,10 @@
     showFlowLabels: false, // Default: clean minimalist pins + hover tooltips in design-system colors
     focusedNode: null,
     schemeEditOpen: false,
-    nodeEditMode: false
+    nodeEditMode: false,
+    aiDrafts: {},        // `${schemeId}:${qid}` -> generated AI answer text on demand
+    editingQId: null,    // question currently being edited inline
+    addingQOpen: false
   };
 
   function persistSchemePref() {
@@ -458,6 +461,7 @@
       isHypothesis,
       nodeOverrides: ov.nodeOverrides || {},
       autoQReplies: ov.autoQReplies || {},
+      schemeQuestions: Array.isArray(ov.schemeQuestions) ? ov.schemeQuestions : null,
       readiness: ov.readiness || scheme.readiness,
       actualStatus: isHypothesis && !ov.actualStatus ? 'Гипотеза' : (ov.actualStatus || scheme.actualStatus),
       decision: ov.decision || scheme.decision,
@@ -1297,6 +1301,26 @@
     return out;
   }
 
+  function getSchemeQuestionsList(scheme, variant, eff, nodes, calc) {
+    if (Array.isArray(eff.schemeQuestions)) return eff.schemeQuestions;
+    return buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).map(x => ({ id: x.id, q: x.q }));
+  }
+  function ensureEditableQuestions(scheme, variant, eff, nodes, calc) {
+    const ov = getOv(scheme.id);
+    if (!Array.isArray(ov.schemeQuestions)) {
+      ov.schemeQuestions = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).map(x => ({ id: x.id, q: x.q }));
+    }
+    return ov.schemeQuestions;
+  }
+  function computeAiAnswerForQuestion(qItem, scheme, variant, eff, nodes, calc) {
+    const std = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).find(x => x.id === qItem.id);
+    if (std) return std.auto;
+    if (STAGE2 && typeof STAGE2.answerConsultantQuestion === 'function') {
+      return STAGE2.answerConsultantQuestion(qItem.q, scheme, eff, calc, ui);
+    }
+    return `По схеме ${scheme.code} («${eff.title}»): ставка ${fmt(calc.effectiveCostPct, 2)}%, режим «${ui.mostMode === 'with' ? 'Мост' : 'Брокер'}», основание — ${eff.legalBasis}.`;
+  }
+
   // ---------- Render Single Airy Full-Screen Scheme (Experiments UX) ----------
   function renderSingleView() {
     const scheme = getScheme(store.activeSchemeId);
@@ -1312,14 +1336,14 @@
     const tl = eff.timeline;
     const sumWeeks = (Number(tl.contractW) || 0) + (Number(tl.techW) || 0) + (Number(tl.pilotW) || 0);
     const liveSignals = buildLiveAiSignals(scheme, eff, calc);
-    const activeTab = ui.activeTab || 'econ';
+    const activeTab = (ui.activeTab && ui.activeTab !== 'timeline') ? ui.activeTab : 'econ';
     const isInCmp = (store.compareIds || []).includes(scheme.id);
     const openComm = getOpenUserCommentCount(scheme.id);
     const activeLayersCount = ['money', 'api', 'fee', 'contract'].filter(k => ui.layers[k]).length;
-    const autoQList = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc);
-    const answeredAutoQ = autoQList.filter(item => {
+    const qList = getSchemeQuestionsList(scheme, variant, eff, nodes, calc);
+    const answeredQCount = qList.filter(item => {
       const r = eff.autoQReplies[item.id];
-      return r && (r.status === 'Принят' || (r.answer && r.answer.trim()));
+      return r && r.status === 'Принят';
     }).length;
 
     const viewEl = document.getElementById('viewSingle');
@@ -1361,7 +1385,7 @@
             </button>
           </div>
 
-          <!-- Compact Icon Action Bar attached to the Scheme Card -->
+          <!-- Compact Icon Action Bar attached to the Scheme Card (Hypothesis moved to Settings) -->
           <div class="card-icon-bar">
             <button class="icon-action ${eff.fav ? 'is-fav' : ''}" id="btnFavCurrent" title="${eff.fav ? 'Убрать из избранного' : 'Добавить в избранное'}">
               ${ico('star', 15)}
@@ -1369,19 +1393,16 @@
             <button class="icon-action ${isInCmp ? 'is-cmp' : ''}" id="btnCmpCurrent" title="${isInCmp ? 'В сравнении (нажмите, чтобы убрать)' : 'Добавить к сравнению'}">
               ${ico('compare', 15)}
             </button>
-            <button class="icon-action ${eff.isHypothesis ? 'is-hyp' : ''}" id="btnHypCurrent" title="${eff.isHypothesis ? 'Снять статус гипотезы' : 'Перевести в статус гипотезы'}">
-              ${ico('flask', 15)}
-            </button>
             <button class="icon-action ${ui.schemeEditOpen ? 'is-edit' : ''}" id="btnEditSchemeToggle" title="Редактировать схему или создать новую на её основе">
               ${ico('edit', 15)}
             </button>
-            <button class="icon-action" id="btnCardAutoQ" title="Типовые вопросы и автоответы (${answeredAutoQ}/${autoQList.length})">
+            <button class="icon-action" id="btnCardAutoQ" title="Вопросы по схеме (${answeredQCount}/${qList.length})">
               ${ico('help', 15)}
             </button>
             <button class="icon-action" id="btnCardComments" title="Комментарии и доработки (${openComm})">
               ${ico('message', 15)}${openComm ? `<span class="mono" style="font-size:11px;">${openComm}</span>` : ''}
             </button>
-            <button class="icon-action" id="btnCardSettings" title="Настройки темы, палитры и МОСТа">
+            <button class="icon-action" id="btnCardSettings" title="Настройки темы, палитры и статуса гипотезы">
               ${ico('sliders', 15)}
             </button>
           </div>
@@ -1564,52 +1585,91 @@
         </div>
       </section>
 
-      <!-- Block 3: Clean 5-Tab Workspace (incl. Auto-Answers!) -->
+      <!-- Block 3: Clean 4-Tab Workspace: Economics -> Details -> Questions -> AI Advisor -->
       <section class="card" id="workspaceTabsCard">
         <div class="tab-bar">
-          <button class="tab-btn ${activeTab === 'autoq' ? 'active' : ''}" data-tab="autoq">${ico('help', 14)} Вопросы и автоответы (${answeredAutoQ}/${autoQList.length})</button>
           <button class="tab-btn ${activeTab === 'econ' ? 'active' : ''}" data-tab="econ">${ico('coins', 14)} Экономика и комиссии</button>
-          <button class="tab-btn ${activeTab === 'timeline' ? 'active' : ''}" data-tab="timeline">${ico('clock', 14)} Сроки (${esc(tl.summary)})</button>
           <button class="tab-btn ${activeTab === 'details' ? 'active' : ''}" data-tab="details">${ico('file', 14)} Суть и юридика</button>
+          <button class="tab-btn ${activeTab === 'autoq' ? 'active' : ''}" data-tab="autoq">${ico('help', 14)} Вопросы (${answeredQCount}/${qList.length})</button>
           <button class="tab-btn ${activeTab === 'ai' ? 'active' : ''}" data-tab="ai">${ico('sparkle', 14)} ИИ-советник</button>
         </div>
 
-        <!-- TAB 0: Dynamic Auto-Answers & Editable Replies -->
+        <!-- TAB: Questions (Editable CRUD + On-Demand AI Query + Hide Textarea when Accepted) -->
         <div class="tab-panel ${activeTab === 'autoq' ? 'active' : ''}" id="tab-autoq">
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
             <div>
-              <strong style="font-size:14.5px; color:var(--heading);">Автоответы на типовые вопросы по схеме ${esc(scheme.code)}</strong>
-              <div style="font-size:12.5px; color:var(--text-muted);">Формируются автоматически из актуального названия, участников, правовых оснований, комиссий и статуса гипотезы. Можно принять автоответ или вписать свой.</div>
+              <strong style="font-size:14.5px; color:var(--heading);">Вопросы по схеме ${esc(scheme.code)}</strong>
+              <div style="font-size:12.5px; color:var(--text-muted);">Добавляйте, редактируйте и удаляйте вопросы. По любому вопросу можно запросить черновик ответа у ИИ; после статуса «Принят» поле ввода скрывается.</div>
             </div>
-            <button class="btn sm" id="btnAcceptAllAutoQ">${ico('check', 13)} Принять все автоответы</button>
+            <button type="button" class="btn primary sm" id="btnToggleAddSchemeQ">${ico('plus', 13)} Добавить вопрос</button>
           </div>
+
+          ${ui.addingQOpen ? `
+            <form id="addSchemeQForm" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding:12px 14px; border-radius:12px; border:1px solid var(--primary-border); background:var(--surface-subtle);">
+              <input id="newSchemeQInput" class="fee-input" style="flex:1; min-width:240px;" placeholder="Введите формулировку нового вопроса по схеме..." required />
+              <button type="submit" class="btn primary sm">${ico('check', 13)} Добавить</button>
+              <button type="button" class="btn sm ghost" id="btnCancelAddSchemeQ">Отмена</button>
+            </form>
+          ` : ''}
+
           <div class="autoq-list">
-            ${autoQList.map((item, idx) => {
+            ${qList.length ? qList.map((item, idx) => {
               const saved = eff.autoQReplies[item.id] || {};
               const st = saved.status || 'Ожидает';
-              const stCls = st === 'Принят' ? 'green' : (st === 'Уточнить' ? 'amber' : 'neutral');
+              const isAccepted = st === 'Принят';
+              const stCls = isAccepted ? 'green' : (st === 'Уточнить' ? 'amber' : 'neutral');
+              const draftKey = `${scheme.id}:${item.id}`;
+              const aiDraft = ui.aiDrafts[draftKey];
+              const isEditingThis = ui.editingQId === item.id;
               return `
                 <div class="autoq-card" data-aqid="${esc(item.id)}">
                   <div class="autoq-head">
-                    <div class="autoq-q">${idx + 1}. ${esc(item.q)}</div>
-                    <div style="display:flex; align-items:center; gap:6px;">
+                    ${isEditingThis ? `
+                      <div style="display:flex; flex:1; gap:6px; align-items:center; min-width:240px;">
+                        <input type="text" class="fee-input" data-aq-edit-inp="${esc(item.id)}" value="${esc(item.q)}" style="flex:1;" />
+                        <button type="button" class="btn sm primary" data-aq-edit-save="${esc(item.id)}">${ico('check', 12)}</button>
+                        <button type="button" class="btn sm ghost" data-aq-edit-cancel="${esc(item.id)}">${ico('x', 12)}</button>
+                      </div>
+                    ` : `
+                      <div class="autoq-q">${idx + 1}. ${esc(item.q)}</div>
+                    `}
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
                       <span class="badge ${stCls}" style="font-size:11px;">${esc(st)}</span>
-                      <button type="button" class="btn sm" data-aq-accept="${esc(item.id)}">${ico('check', 12)} Принять автоответ</button>
+                      <select class="fee-select" style="width:118px; padding:4px 7px; font-size:12px;" data-aq-status="${esc(item.id)}" title="Статус вопроса">
+                        ${['Ожидает', 'Уточнить', 'Принят'].map(o => `<option ${o === st ? 'selected' : ''}>${o}</option>`).join('')}
+                      </select>
+                      ${!isAccepted ? `<button type="button" class="btn sm" data-aq-ask-ai="${esc(item.id)}" title="Запросить ответ у ИИ на основе текущей схемы">${ico('sparkle', 12)} Запросить у ИИ</button>` : ''}
+                      <button type="button" class="btn sm ghost icon" data-aq-edit="${esc(item.id)}" title="Редактировать вопрос">${ico('edit', 13)}</button>
+                      <button type="button" class="btn sm ghost icon" data-aq-del="${esc(item.id)}" title="Удалить вопрос">${ico('x', 13)}</button>
                     </div>
                   </div>
-                  <div class="autoq-auto">
-                    <span class="autoq-auto-tag">Автоответ по текущей схеме</span>
-                    ${esc(item.auto)}
-                  </div>
-                  <div class="autoq-reply-row">
-                    <textarea data-aq-text="${esc(item.id)}" placeholder="Введите ваш ответ, уточнение или результат переговоров...">${esc(saved.answer || '')}</textarea>
-                    <select class="fee-select" style="width:140px;" data-aq-status="${esc(item.id)}">
-                      ${['Ожидает', 'Принят', 'Уточнить'].map(o => `<option ${o === st ? 'selected' : ''}>${o}</option>`).join('')}
-                    </select>
-                  </div>
+
+                  ${aiDraft && !isAccepted ? `
+                    <div class="autoq-auto">
+                      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                        <span class="autoq-auto-tag" style="margin:0;">${ico('sparkle', 11)} Ответ ИИ по текущей схеме</span>
+                        <div style="display:flex; gap:6px;">
+                          <button type="button" class="btn sm primary" data-aq-use-ai="${esc(item.id)}">${ico('check', 12)} Принять ответ</button>
+                          <button type="button" class="btn sm ghost icon" data-aq-close-ai="${esc(item.id)}" title="Скрыть подсказку ИИ">${ico('x', 12)}</button>
+                        </div>
+                      </div>
+                      <div>${esc(aiDraft)}</div>
+                    </div>
+                  ` : ''}
+
+                  ${isAccepted ? `
+                    <div style="padding:9px 12px; border-radius:10px; background:var(--emerald-soft); border:1px solid var(--emerald-border); font-size:13px; color:var(--text); line-height:1.5;">
+                      ${saved.answer && saved.answer.trim() ? esc(saved.answer) : '<span style="color:var(--text-muted);">Ответ принят (без текста — смените статус на «Уточнить», чтобы дописать)</span>'}
+                    </div>
+                  ` : `
+                    <div class="autoq-reply-row">
+                      <textarea data-aq-text="${esc(item.id)}" placeholder="Введите ответ или уточнение...">${esc(saved.answer || '')}</textarea>
+                      <button type="button" class="btn sm primary" data-aq-accept-manual="${esc(item.id)}" title="Зафиксировать ответ и скрыть поле ввода">${ico('check', 12)} Принять</button>
+                    </div>
+                  `}
                 </div>
               `;
-            }).join('')}
+            }).join('') : `<div style="padding:18px; text-align:center; font-size:13px; color:var(--text-muted);">Вопросов пока нет — нажмите «Добавить вопрос» выше.</div>`}
           </div>
         </div>
 
@@ -2070,36 +2130,120 @@
       stageEl.addEventListener('click', () => hideTip());
     }
 
-    // Auto-Answers tab interactions
-    const autoQList = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc);
+    // Editable Questions Tab Interactions (Add / Edit / Delete / On-Demand AI / Accept hides textarea)
+    const qList = getSchemeQuestionsList(scheme, variant, eff, nodes, calc);
     const ensureAutoQ = () => { if (!ov.autoQReplies) ov.autoQReplies = {}; return ov.autoQReplies; };
-    const btnAcceptAll = document.getElementById('btnAcceptAllAutoQ');
-    if (btnAcceptAll) btnAcceptAll.addEventListener('click', () => {
-      const map = ensureAutoQ();
-      autoQList.forEach(item => { map[item.id] = { answer: item.auto, status: 'Принят' }; });
-      saveStore(); renderSingleView();
+
+    const btnTogAddQ = document.getElementById('btnToggleAddSchemeQ');
+    if (btnTogAddQ) btnTogAddQ.addEventListener('click', () => {
+      ui.addingQOpen = !ui.addingQOpen;
+      renderSingleView();
+      if (ui.addingQOpen) {
+        const inp = document.getElementById('newSchemeQInput');
+        if (inp) inp.focus();
+      }
     });
-    document.querySelectorAll('[data-aq-accept]').forEach(b => b.addEventListener('click', () => {
-      const qid = b.dataset.aqAccept;
-      const item = autoQList.find(x => x.id === qid);
-      if (!item) return;
-      const map = ensureAutoQ();
-      map[qid] = { answer: item.auto, status: 'Принят' };
+    const btnCancelAddQ = document.getElementById('btnCancelAddSchemeQ');
+    if (btnCancelAddQ) btnCancelAddQ.addEventListener('click', () => { ui.addingQOpen = false; renderSingleView(); });
+
+    const addQForm = document.getElementById('addSchemeQForm');
+    if (addQForm) addQForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const txt = (document.getElementById('newSchemeQInput').value || '').trim();
+      if (!txt) return;
+      const list = ensureEditableQuestions(scheme, variant, eff, nodes, calc);
+      list.push({ id: 'sq_' + Date.now(), q: txt });
+      ui.addingQOpen = false;
       saveStore(); renderSingleView();
+      showSavedToast('Вопрос добавлен');
+    });
+
+    // Request AI answer on demand
+    document.querySelectorAll('[data-aq-ask-ai]').forEach(b => b.addEventListener('click', () => {
+      const qid = b.dataset.aqAskAi;
+      const item = qList.find(x => x.id === qid);
+      if (!item) return;
+      ui.aiDrafts[`${scheme.id}:${qid}`] = computeAiAnswerForQuestion(item, scheme, variant, eff, nodes, calc);
+      renderSingleView();
     }));
+    document.querySelectorAll('[data-aq-close-ai]').forEach(b => b.addEventListener('click', () => {
+      delete ui.aiDrafts[`${scheme.id}:${b.dataset.aqCloseAi}`];
+      renderSingleView();
+    }));
+    document.querySelectorAll('[data-aq-use-ai]').forEach(b => b.addEventListener('click', () => {
+      const qid = b.dataset.aqUseAi;
+      const draft = ui.aiDrafts[`${scheme.id}:${qid}`];
+      if (!draft) return;
+      const map = ensureAutoQ();
+      map[qid] = { answer: draft, status: 'Принят' };
+      delete ui.aiDrafts[`${scheme.id}:${qid}`];
+      saveStore(); renderSingleView();
+      showSavedToast('Ответ принят');
+    }));
+
+    // Manual text input & Accept button
     document.querySelectorAll('[data-aq-text]').forEach(ta => ta.addEventListener('change', () => {
       const qid = ta.dataset.aqText;
       const map = ensureAutoQ();
       const prev = map[qid] || {};
-      map[qid] = { answer: ta.value, status: ta.value.trim() ? (prev.status === 'Ожидает' || !prev.status ? 'Принят' : prev.status) : 'Ожидает' };
+      map[qid] = { answer: ta.value, status: prev.status || 'Ожидает' };
+      saveStore();
+    }));
+    document.querySelectorAll('[data-aq-accept-manual]').forEach(b => b.addEventListener('click', () => {
+      const qid = b.dataset.aqAcceptManual;
+      const ta = document.querySelector(`[data-aq-text="${qid}"]`);
+      const val = ta ? ta.value.trim() : ((eff.autoQReplies[qid] || {}).answer || '');
+      const map = ensureAutoQ();
+      map[qid] = { answer: val, status: 'Принят' };
+      delete ui.aiDrafts[`${scheme.id}:${qid}`];
       saveStore(); renderSingleView();
+      showSavedToast('Ответ принят');
     }));
     document.querySelectorAll('[data-aq-status]').forEach(sel => sel.addEventListener('change', () => {
       const qid = sel.dataset.aqStatus;
+      const ta = document.querySelector(`[data-aq-text="${qid}"]`);
       const map = ensureAutoQ();
       const prev = map[qid] || {};
-      map[qid] = { answer: prev.answer || '', status: sel.value };
+      map[qid] = { answer: ta ? ta.value : (prev.answer || ''), status: sel.value };
       saveStore(); renderSingleView();
+    }));
+
+    // Edit & Delete questions
+    document.querySelectorAll('[data-aq-edit]').forEach(b => b.addEventListener('click', () => {
+      ui.editingQId = b.dataset.aqEdit;
+      renderSingleView();
+      const inp = document.querySelector(`[data-aq-edit-inp="${ui.editingQId}"]`);
+      if (inp) inp.focus();
+    }));
+    document.querySelectorAll('[data-aq-edit-cancel]').forEach(b => b.addEventListener('click', () => {
+      ui.editingQId = null; renderSingleView();
+    }));
+    const commitQEdit = (qid) => {
+      const inp = document.querySelector(`[data-aq-edit-inp="${qid}"]`);
+      const val = inp ? inp.value.trim() : '';
+      if (val) {
+        const list = ensureEditableQuestions(scheme, variant, eff, nodes, calc);
+        const found = list.find(x => x.id === qid);
+        if (found) found.q = val;
+        saveStore();
+        showSavedToast('Вопрос обновлён');
+      }
+      ui.editingQId = null;
+      renderSingleView();
+    };
+    document.querySelectorAll('[data-aq-edit-save]').forEach(b => b.addEventListener('click', () => commitQEdit(b.dataset.aqEditSave)));
+    document.querySelectorAll('[data-aq-edit-inp]').forEach(inp => inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commitQEdit(inp.dataset.aqEditInp); }
+      if (e.key === 'Escape') { ui.editingQId = null; renderSingleView(); }
+    }));
+    document.querySelectorAll('[data-aq-del]').forEach(b => b.addEventListener('click', () => {
+      const qid = b.dataset.aqDel;
+      const list = ensureEditableQuestions(scheme, variant, eff, nodes, calc);
+      const idx = list.findIndex(x => x.id === qid);
+      if (idx >= 0) list.splice(idx, 1);
+      if (ov.autoQReplies) delete ov.autoQReplies[qid];
+      saveStore(); renderSingleView();
+      showSavedToast('Вопрос удалён');
     }));
 
     const btnOpenQ = document.getElementById('btnOpenSchemeQuestions');
@@ -2398,6 +2542,10 @@
       <div class="drawer-section">
         <div class="drawer-label">Статусы и решение</div>
         <div class="field-stack" style="border:none; padding:0; margin:0;">
+          <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; border:1px solid ${eff.isHypothesis ? 'var(--violet-border)' : 'var(--border)'}; background:${eff.isHypothesis ? 'var(--violet-soft)' : 'var(--surface-subtle)'}; cursor:pointer;">
+            <span style="display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; color:${eff.isHypothesis ? 'var(--violet)' : 'var(--heading)'};">${ico('flask', 14)} Статус «Гипотеза»</span>
+            <input type="checkbox" id="setHypothesisCb" ${eff.isHypothesis ? 'checked' : ''} />
+          </label>
           <div>
             <label style="font-size:11.5px; color:var(--text-soft);">А. Готовность проработки</label>
             <select id="setReadiness">${STATUS_OPTS.readiness.map(o => `<option ${o === eff.readiness ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
@@ -2457,6 +2605,13 @@
     body.querySelectorAll('#setLayers [data-layer]').forEach(b => b.addEventListener('click', () => {
       ui.layers[b.dataset.layer] = !ui.layers[b.dataset.layer]; persistSchemePref(); renderSettingsDrawer(); renderSingleView();
     }));
+    const sHyp = document.getElementById('setHypothesisCb');
+    if (sHyp) sHyp.addEventListener('change', () => {
+      ov.isHypothesis = sHyp.checked;
+      if (ov.isHypothesis) ov.actualStatus = 'Гипотеза';
+      else if (ov.actualStatus === 'Гипотеза') ov.actualStatus = scheme.actualStatus;
+      saveStore(); renderSettingsDrawer(); renderAll();
+    });
     const sR = document.getElementById('setReadiness');
     const sA = document.getElementById('setActual');
     const sD = document.getElementById('setDecision');
