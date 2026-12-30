@@ -721,8 +721,8 @@
         title: 'ОсОО «АльфаБрокер»',
         routeFunction: isOut
           ? 'Списание по поручению клиента на личный счёт в банке КР'
-          : 'Зачисление транзитом со счёта клиента в банке КР (согласовано с ESB)',
-        method: isWithMost ? 'Интеграция с банком КР + API от ООО «Мост»' : 'Прямая интеграция с банком КР · онбординг и KYC',
+          : 'KYC клиента + передача данных банкам; транзит RUB (согласовано с ESB)',
+        method: isWithMost ? 'KYC клиента → API в банки РФ/КР (UI через ООО «Мост»)' : 'KYC клиента → передача данных банкам РФ и КР по API',
         legalBasis: 'Брокерский договор (лицензия КР) + согласие ESB на транзит',
         meta: {
           title: 'ОсОО «АльфаБрокер»',
@@ -794,7 +794,7 @@
       {
         id: 'aq_kyc',
         q: 'Как организованы KYC, комплаенс 115-ФЗ и технический обмен (API)?',
-        auto: `Первичный KYC и сверка ФИО: «${isWithMost ? nodes.most_node.title : nodes.alfabroker.title}». Финансовый мониторинг 115-ФЗ и приём в РФ: «${nodes.partner.title}» (${nodes.partner.method}). Передача статусов и реестров — по API/Webhook.`
+        auto: `Клиент проходит KYC у Брокера («${nodes.alfabroker.title}»${isWithMost ? ', через интерфейс ' + nodes.most_node.title : ''}), после чего Брокер передаёт верифицированный KYC-пакет и данные банкам — в «${nodes.partner.title}» (контроль 115-ФЗ в РФ) и в «${nodes.client_kr.title}» (КР) по API/реестрам.`
       },
       {
         id: 'aq_timeline',
@@ -849,7 +849,7 @@
       ];
     }
     return [
-      { label: '1. KYC', title: `Шаг 1. Заявка клиента и сверка ФИО (${actorName})`, desc: `Клиент создаёт заявку на ${fmt(ui.simAmount)} ₽. Проверяется паспорт РФ и совпадение ФИО со счётом в КР.`, nodes: ['client_rf', actorNode], paths: [isWithMost ? 'path-api-1' : 'path-api-direct'], feeShown: 0, balance: ui.simAmount },
+      { label: '1. KYC', title: `Шаг 1. Клиент проходит KYC у Брокера → передача банкам`, desc: `Клиент проходит KYC в ОсОО «АльфаБрокер»${isWithMost ? ' (интерфейс ' + actorName + ')' : ''}, после чего Брокер передаёт KYC-пакет и данные в ${variant.partnerName} (РФ) и ${scheme.targetBank.name} (КР).`, nodes: ['client_rf', 'alfabroker', 'partner', 'client_kr'], paths: [isWithMost ? 'path-api-1' : 'path-api-direct', 'path-api-4', 'path-api-kr'], feeShown: 0, balance: ui.simAmount },
       { label: '2. Приём', title: `Шаг 2. Приём рублей в РФ (${variant.railInSub})`, desc: `Клиент отправляет ${fmt(ui.simAmount)} ₽. Средства поступают в ${variant.partnerName}.`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
       { label: '3. Комиссия', title: 'Шаг 3. Комплаенс 115-ФЗ и расчёт комиссий', desc: `${variant.partnerName} проводит контроль 115-ФЗ и удерживает себестоимость ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(feeRub)}).`, nodes: ['partner'], paths: ['path-fee-1'], feeShown: feeRub, balance: netRub },
       { label: '4. В КР', title: `Шаг 4. Зачисление СРАЗУ на личный счёт клиента в КР`, desc: `Средства (${fmt(netRub)} ₽) зачисляются напрямую на личный рублёвый счёт клиента в ${scheme.targetBank.name} (RUB → RUB без FX).`, nodes: ['partner', 'client_kr'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
@@ -958,10 +958,11 @@
         `;
       }
       if (cfg.kind === 'api' || cfg.kind === 'kycapi') {
+        const rightTxt = String(cfg.shortLabel || 'API').replace(/^KYC\s*[·→|]\s*/i, '').trim() || 'API';
         return `
           <g class="flow-pin" ${dataAttrs}>
             <rect class="pin-bg" x="${rx0}" y="${ry0}" width="${w}" height="${h}" rx="5" fill="var(--node-bg)" stroke="var(--api-color)" stroke-dasharray="${cfg.kind === 'kycapi' ? 'none' : '3.5 2'}" stroke-width="1.05" />
-            ${cfg.kind === 'kycapi' ? `<rect x="${rx0 + 2.5}" y="${ry0 + 2.5}" width="28" height="${h - 5}" rx="3" fill="var(--api-color)" /><text x="${rx0 + 16.5}" y="${cy + 3.5}" text-anchor="middle" fill="#ffffff" font-size="8.8" font-weight="700" style="font-family:var(--font-mono);">KYC</text><text x="${rx0 + 34 + (w - 36) / 2}" y="${cy + 3.5}" text-anchor="middle" fill="var(--api-color)" font-size="9.5" font-weight="700" style="font-family:var(--font-mono);">API</text>` : `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" fill="var(--api-color)" font-size="9.8" font-weight="700" style="font-family:var(--font-mono);">${esc(cfg.shortLabel)}</text>`}
+            ${cfg.kind === 'kycapi' ? `<rect x="${rx0 + 2.5}" y="${ry0 + 2.5}" width="28" height="${h - 5}" rx="3" fill="var(--api-color)" /><text x="${rx0 + 16.5}" y="${cy + 3.5}" text-anchor="middle" fill="#ffffff" font-size="8.8" font-weight="700" style="font-family:var(--font-mono);">KYC</text><text x="${rx0 + 32 + (w - 34) / 2}" y="${cy + 3.5}" text-anchor="middle" fill="var(--api-color)" font-size="9.5" font-weight="700" style="font-family:var(--font-mono);">${esc(rightTxt)}</text>` : `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" fill="var(--api-color)" font-size="9.8" font-weight="700" style="font-family:var(--font-mono);">${esc(cfg.shortLabel)}</text>`}
           </g>
         `;
       }
@@ -1092,76 +1093,78 @@
           </g>
         </g>
 
-        <!-- LAYER 2: KYC & API -->
+        <!-- LAYER 2: KYC & API (Client passes KYC at Broker -> Broker sends KYC & data to BOTH RF Bank & KR Bank) -->
         <g data-flow-layer="api" style="opacity:${ui.layers.api ? '1' : '0.07'}">
           ${isWithMost ? `
-            <!-- ООО «Мост» (RF) KYC + API connections -->
+            <!-- Client RF -> ООО «Мост» (UI/tech interface) -> ОсОО «АльфаБрокер» (KYC) -->
             <g class="${lnkCls(['client_rf', 'most_node'])}">
               <path id="path-api-1" class="flow-path api" d="M 150 176 L 150 272" marker-end="url(#${p}_arrowBlue)" />
               ${renderFlowPin({
                 x: 150, y: 224, w: 68, h: 22,
                 kind: 'kycapi',
-                shortLabel: 'KYC · API',
-                title: 'Заявка + KYC через ООО «Мост»',
-                sub: 'Идентификация отправителя и проверка совпадения ФИО с владельцем счёта в КР.',
+                shortLabel: 'KYC · UI',
+                title: 'Заявка и документы KYC (через ООО «Мост»)',
+                sub: 'Клиент загружает данные через интерфейс ООО «Мост» для прохождения KYC у Брокера.',
                 route: `${nodes.client_rf.title} → ${nodes.most_node.title}`,
                 isFull, fullW: 210, fullH: 26
               })}
             </g>
 
-            <g class="${lnkCls(['most_node', 'partner'])}">
-              <path id="path-api-2" class="flow-path api" d="M 272 316 C 330 316, 356 220, 404 214" marker-end="url(#${p}_arrowBlue)" />
+            <g class="${lnkCls(['most_node', 'alfabroker'])}">
+              <path id="path-api-2" class="flow-path api" d="M 150 398 L 150 424 Q 150 440, 170 440 L 1002 440 Q 1020 440, 1020 422 L 1020 408" marker-end="url(#${p}_arrowBlue)" />
               ${renderFlowPin({
-                x: 340, y: 266, w: 46, h: 20,
-                kind: 'api',
-                shortLabel: 'API',
-                title: 'API-ордер + KYC-пакет',
-                sub: 'Передача платёжного поручения и реквизитов личного счёта в КР.',
-                route: `${nodes.most_node.title} → ${nodes.partner.title}`,
-                isFull, fullW: 162, fullH: 24
-              })}
-            </g>
-
-            <g class="${lnkCls(['alfabroker', 'most_node'])}">
-              <path id="path-api-4" class="flow-path api" d="M 1020 406 L 1020 432 Q 1020 440, 1008 440 L 170 440 Q 150 440, 150 420 L 150 402" marker-end="url(#${p}_arrowBlue)" />
-              ${renderFlowPin({
-                x: 590, y: 440, w: 62, h: 20,
-                kind: 'api',
-                shortLabel: 'API · ✓',
-                title: 'Статус зачисления и сверка (API)',
-                sub: 'ОсОО «АльфаБрокер» подтверждает транзитное зачисление и синхронизирует реестр с ООО «Мост».',
-                route: `${nodes.alfabroker.title} → ${nodes.most_node.title}`,
-                isFull, fullW: 246, fullH: 24
+                x: 560, y: 440, w: 94, h: 22,
+                kind: 'kycapi',
+                shortLabel: 'KYC · Брокер',
+                title: 'Прохождение KYC у Брокера',
+                sub: 'ООО «Мост» передаёт анкету и документы клиента в ОсОО «АльфаБрокер» для прохождения KYC.',
+                route: `${nodes.most_node.title} → ${nodes.alfabroker.title}`,
+                isFull, fullW: 230, fullH: 24
               })}
             </g>
           ` : `
-            <!-- Direct Broker mode: KYC + API directly between Client RF / Partner and ОсОО «АльфаБрокер» (KR) -->
+            <!-- Direct: Client RF passes KYC directly at ОсОО «АльфаБрокер» (KR) -->
             <g class="${lnkCls(['client_rf', 'alfabroker'])}">
-              <path id="path-api-direct" class="flow-path api" d="M 150 240 L 150 422 Q 150 438, 170 438 L 1002 438 Q 1020 438, 1020 420 L 1020 406" marker-end="url(#${p}_arrowBlue)" />
+              <path id="path-api-direct" class="flow-path api" d="M 150 240 L 150 422 Q 150 438, 170 438 L 1002 438 Q 1020 438, 1020 420 L 1020 408" marker-end="url(#${p}_arrowBlue)" />
               ${renderFlowPin({
-                x: 420, y: 438, w: 68, h: 22,
+                x: 470, y: 438, w: 94, h: 22,
                 kind: 'kycapi',
-                shortLabel: 'KYC · API',
-                title: 'Заявка + KYC напрямую в Брокер (КР)',
-                sub: 'Клиент проходит онбординг и сверку ФИО (РФ = счёт в КР) в ОсОО «АльфаБрокер».',
+                shortLabel: 'KYC · Брокер',
+                title: 'Клиент проходит KYC у Брокера',
+                sub: 'Идентификация клиента (паспорт РФ, ИНН, сверка ФИО) проводится на стороне ОсОО «АльфаБрокер».',
                 route: `${nodes.client_rf.title} → ${nodes.alfabroker.title}`,
-                isFull, fullW: 226, fullH: 26
-              })}
-            </g>
-
-            <g class="${lnkCls(['partner', 'alfabroker'])}">
-              <path id="path-api-4" class="flow-path api" d="M 684 224 C 756 224, 756 344, 832 344" marker-end="url(#${p}_arrowBlue)" />
-              ${renderFlowPin({
-                x: 758, y: 286, w: 56, h: 20,
-                kind: 'api',
-                shortLabel: 'API · WH',
-                title: 'API-ордер, Webhook и сверка реестра',
-                sub: 'Обмен статусами перевода и реестрами между партнёром РФ и ОсОО «АльфаБрокер».',
-                route: `${nodes.partner.title} ↔ ${nodes.alfabroker.title}`,
-                isFull, fullW: 196, fullH: 24
+                isFull, fullW: 234, fullH: 26
               })}
             </g>
           `}
+
+          <!-- Broker -> RF Bank-Partner (transmits KYC package & order) -->
+          <g class="${lnkCls(['alfabroker', 'partner'])}">
+            <path id="path-api-4" class="flow-path api" d="M 836 344 C 756 344, 756 224, 688 224" marker-end="url(#${p}_arrowBlue)" />
+            ${renderFlowPin({
+              x: 758, y: 286, w: 68, h: 20,
+              kind: 'api',
+              shortLabel: 'KYC → РФ',
+              title: 'Брокер передаёт KYC и данные в банк РФ',
+              sub: 'ОсОО «АльфаБрокер» направляет верифицированный KYC-пакет, реквизиты и API-ордер банку-партнёру в РФ (115-ФЗ).',
+              route: `${nodes.alfabroker.title} → ${nodes.partner.title}`,
+              isFull, fullW: 206, fullH: 24
+            })}
+          </g>
+
+          <!-- Broker -> KR Bank (transmits KYC & client confirmation) -->
+          <g class="${lnkCls(['alfabroker', 'client_kr'])}">
+            <path id="path-api-kr" class="flow-path api" d="M 920 276 L 920 190" marker-end="url(#${p}_arrowBlue)" />
+            ${renderFlowPin({
+              x: 920, y: 232, w: 68, h: 20,
+              kind: 'api',
+              shortLabel: 'KYC → КР',
+              title: 'Брокер передаёт KYC и данные в банк КР',
+              sub: 'ОсОО «АльфаБрокер» передаёт данные KYC и подтверждение клиента банку-получателю в КР для транзита.',
+              route: `${nodes.alfabroker.title} → ${nodes.client_kr.title}`,
+              isFull, fullW: 196, fullH: 24
+            })}
+          </g>
         </g>
 
         <!-- LAYER 3: MONEY FLOW (Client RF -> RF Partner -> DIRECT to Client KR Account -> TRANSIT to AlfaBroker KR) -->
@@ -1193,9 +1196,9 @@
           </g>
 
           <g class="${lnkCls(['client_kr', 'alfabroker'])}">
-            <path id="path-money-3" class="flow-path money" d="M 1020 186 L 1020 272" ${m3End} />
+            <path id="path-money-3" class="flow-path money" d="M 1070 186 L 1070 272" ${m3End} />
             ${renderFlowPin({
-              x: 1020, y: 228, w: 78, h: 22,
+              x: 1070, y: 232, w: 74, h: 22,
               kind: 'money',
               shortLabel: isOut ? '← Вывод' : 'Транзит',
               title: isOut ? 'Вывод из Брокера на личный счёт в КР' : 'Транзит RUB в ОсОО «АльфаБрокер»',
