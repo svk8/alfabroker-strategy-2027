@@ -4,6 +4,7 @@
   const SCHEMES = window.SCHEMES_DATA || [];
   const STAGE2 = window.STAGE2_MODULES;
   const STAGE2B = window.STAGE2B_MODULES;
+  const QNLP = window.QUESTIONS_AND_NLP;
   const STATUS_OPTS = window.STATUS_OPTIONS;
   const GROUPS = window.SCHEME_GROUPS;
 
@@ -405,7 +406,13 @@
     nodeEditMode: false,
     aiDrafts: {},        // `${schemeId}:${qid}` -> generated AI answer text on demand
     editingQId: null,    // question currently being edited inline
-    addingQOpen: false
+    addingQOpen: false,
+    textWiz: {
+      step: 1,           // 1 = describe text, 2 = clarifying questions & preview
+      rawText: '',
+      parsed: null,
+      ans: {}
+    }
   };
 
   function persistSchemePref() {
@@ -1305,22 +1312,48 @@
 
   function getSchemeQuestionsList(scheme, variant, eff, nodes, calc) {
     if (Array.isArray(eff.schemeQuestions)) return eff.schemeQuestions;
+    if (QNLP && typeof QNLP.getIndividualQuestionsForScheme === 'function') {
+      return QNLP.getIndividualQuestionsForScheme(scheme);
+    }
     return buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).map(x => ({ id: x.id, q: x.q }));
   }
   function ensureEditableQuestions(scheme, variant, eff, nodes, calc) {
     const ov = getOv(scheme.id);
     if (!Array.isArray(ov.schemeQuestions)) {
-      ov.schemeQuestions = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).map(x => ({ id: x.id, q: x.q }));
+      ov.schemeQuestions = getSchemeQuestionsList(scheme, variant, eff, nodes, calc).map(x => ({ id: x.id, q: x.q }));
     }
     return ov.schemeQuestions;
   }
   function computeAiAnswerForQuestion(qItem, scheme, variant, eff, nodes, calc) {
-    const std = buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc).find(x => x.id === qItem.id);
-    if (std) return std.auto;
+    const qLow = String(qItem.q || '').toLowerCase();
+    const isWithMost = ui.mostMode === 'with';
+    const mp = getMostPreset(ui.mostPreset);
+    const mostTxt = isWithMost ? `${nodes.most_node.title} (${nodes.most_node.type}, ${nodes.most_node.jurisdiction})` : 'режим «Брокер» (без Моста)';
+
+    if (/ставк|тариф|комисс|0,30|себестоим|экономик|окупа|абонент|capex|opex|скидк|налог/.test(qLow)) {
+      const gap = calc.effectiveCostPct - 0.30;
+      const gapTxt = gap <= 0.01 ? 'укладывается в целевой ориентир 0,30%' : `выше цели 0,30% на ${fmt(gap, 2)} п.п. — нужно торговать объёмом ${fmt(eff.econ.dailyVolMln)} млн ₽/д`;
+      return `По схеме ${scheme.code} («${eff.shortTitle}») расчётная себестоимость составляет ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(calc.totalCostDay)}/д · ${fmtRub(calc.totalCostMon)}/мес при обороте ${fmt(eff.econ.dailyVolMln)} млн ₽/д и ср. чеке ${fmt(eff.econ.avgTicketK)} тыс. ₽) — ${gapTxt}. Активный режим: ${mostTxt}.`;
+    }
+    if (/kyc|115-фз|комплаенс|холд|идентификац|152-фз|досье|pre-compliance|фнс|173-фз/.test(qLow)) {
+      return `Базовая модель: клиент проходит KYC у ОсОО «АльфаБрокер» (${nodes.alfabroker.jurisdiction}), после чего Брокер передаёт верифицированный KYC-пакет в «${nodes.partner.title}» (РФ) и «${nodes.client_kr.title}». Основание: ${eff.legalBasis}. Для снижения холдов по 115-ФЗ критично совпадение ФИО (Transfer to Self) и согласованный SLA разбора инцидентов 2–24 ч.`;
+    }
+    if (/транзит|esb|айыл|элдик|фкб|корсч|конвертац|kgs|fx|зачисл/.test(qLow)) {
+      return `Деньги от «${nodes.partner.title}» зачисляются напрямую на «${nodes.client_kr.title}» в RUB без конвертации в KGS и далее транзитом идут в ОсОО «АльфаБрокер» (транзитная схема уже согласована с ESB). Ключевая задача — зафиксировать аналогичный SLA и прямые ЛОРО/НОСТРО корсчета по остальным банкам КР.`;
+    }
+    if (/обратн|вывод|возврат|чарджб/.test(qLow)) {
+      return `Обратный вывод идёт по зеркальной цепочке: ОсОО «АльфаБрокер» → «${nodes.client_kr.title}» → «${nodes.partner.title}» → личный счёт клиента в РФ с пакетом документов по 115-ФЗ (подтверждение источника и возврат собственных средств). Автовозврат при ошибке реквизитов — T+1..T+3.`;
+    }
+    if (/мост|ооо|бпа|white\s*label|рнко|лиценз|it-?оператор|по\b|изоляц|абхаз|осети/.test(qLow)) {
+      return `Текущий контур: ${mostTxt}. ${isWithMost ? `Функция Моста: ${nodes.most_node.routeFunction}. Правовое основание: ${nodes.most_node.legalBasis}.` : `На старте рекомендуем минимальное число посредников (режим «Брокер»); при подключении Моста самый лёгкий статус — ${mp.label} (0 ₽ на счетах).`} ${scheme.ai ? scheme.ai.needMost : ''}`;
+    }
+    if (/api|webhook|sandbox|реестр|сверк|qr|роутер|квот|sla|казначе/.test(qLow)) {
+      return `Технический контур «${scheme.code}»: ${(scheme.tech && scheme.tech[0]) || 'обмен ордерами и статусами по API/Webhook, автоматическая сверка реестров и защита от дублей (idempotency)'}. Рекомендуется запросить документацию API и Sandbox до подписания договора и связать выгрузки с Панелью казначея.`;
+    }
     if (STAGE2 && typeof STAGE2.answerConsultantQuestion === 'function') {
       return STAGE2.answerConsultantQuestion(qItem.q, scheme, eff, calc, ui);
     }
-    return `По схеме ${scheme.code} («${eff.title}»): ставка ${fmt(calc.effectiveCostPct, 2)}%, режим «${ui.mostMode === 'with' ? 'Мост' : 'Брокер'}», основание — ${eff.legalBasis}.`;
+    return `По схеме ${scheme.code} («${eff.title}»): ставка ${fmt(calc.effectiveCostPct, 2)}%, режим «${mostTxt}», статус «${eff.isHypothesis ? 'Гипотеза' : eff.actualStatus}», основание — ${eff.legalBasis}.`;
   }
 
   // ---------- Render Single Airy Full-Screen Scheme (Experiments UX) ----------
@@ -3228,12 +3261,282 @@
   function renderBuilderView() {
     const S = STAGE2.BUILDER_SLOTS;
     const b = ui.builder;
-    if (!b.mode) b.mode = 'scratch'; // 'scratch' | 'template'
+    if (!b.mode) b.mode = 'text'; // 'text' | 'scratch' | 'template'
     if (!b.templateId) b.templateId = store.activeSchemeId || 's01';
     const allSchemes = getAllSchemes();
     const nextNum = allSchemes.length + 1;
     const nextCode = 'S' + String(nextNum).padStart(2, '0');
     const el = document.getElementById('viewBuilder');
+
+    const modeTabsHtml = `
+      <div class="segmented" id="builderModeSwitch">
+        <button class="seg-btn ${b.mode === 'text' ? 'active' : ''}" data-bmode="text">${ico('sparkle', 12)} По описанию</button>
+        <button class="seg-btn ${b.mode === 'scratch' ? 'active' : ''}" data-bmode="scratch">С нуля (5 блоков)</button>
+        <button class="seg-btn ${b.mode === 'template' ? 'active' : ''}" data-bmode="template">На основе схемы</button>
+      </div>
+    `;
+
+    // ----- MODE 1: ADD SCHEME BY TEXT DESCRIPTION + CLARIFYING QUESTIONS -----
+    if (b.mode === 'text' && QNLP) {
+      const tw = ui.textWiz;
+      const examples = [
+        'Принимаем рубли по СБП через Озон Банк, дальше через ООО Мост как IT-оператор отправляем на личные счета клиентов в Бакай Банк в Кыргызстане с транзитом в АльфаБрокер, оборот 150 млн в день, цель 0,35%',
+        'Прямой межбанк СПФС для крупных клиентов (чек от 10 млн руб) через БКС Банк на личный рублёвый счёт в Айыл Банк (Кыргызстан) без Моста, целевая ставка 0,15%, оборот 100 млн в день',
+        'Резервный коридор через банк-корреспондент Армении: ввод RUB по СБП и межбанку через МТС Банк, зачисление на счёт клиента и транзит в АльфаБрокер, ставка 0,55%, оборот 50 млн в день'
+      ];
+
+      if (tw.step === 2 && tw.parsed) {
+        const qs = QNLP.buildClarifyingQuestions(tw.parsed);
+        const ans = tw.ans || {};
+        const draftScheme = QNLP.generateSchemeFromDescription(nextNum, tw.rawText, tw.parsed, ans, MOST_PRESETS);
+        const draftEff = getEffective(draftScheme);
+        const draftCalc = calcEcon(draftEff.econ, draftEff.feeItems);
+        const prevMost = ui.mostMode, prevPreset = ui.mostPreset, prevDir = ui.direction, prevFocus = ui.focusedNode;
+        ui.mostMode = ans.mostMode || tw.parsed.mostMode || 'without';
+        ui.mostPreset = ans.mostPreset || tw.parsed.mostPreset || 'rf_tech';
+        ui.direction = tw.parsed.direction || 'in';
+        ui.focusedNode = null;
+        const draftNodes = buildNodes(draftScheme, draftScheme.variants[0], draftEff, draftCalc);
+        const draftSvg = renderSvgHtml(draftScheme, draftScheme.variants[0], draftNodes, draftCalc, 'wiz');
+        ui.mostMode = prevMost; ui.mostPreset = prevPreset; ui.direction = prevDir; ui.focusedNode = prevFocus;
+
+        el.innerHTML = `
+          <div class="scheme-hero">
+            <div class="hero-left">
+              <div class="hero-kicker">Добавить маршрут · Шаг 2 из 2 · Уточняющие вопросы (${esc(nextCode)})</div>
+              <h1>Уточните детали маршрута</h1>
+              <p class="scheme-summary">Я разобрал ваше описание и подготовил уточняющие вопросы. Ответы сразу обновляют схему ниже и формируют индивидуальный список вопросов для ${esc(nextCode)}.</p>
+            </div>
+            ${modeTabsHtml}
+          </div>
+
+          <!-- Original Text Summary -->
+          <section class="card" style="padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div style="font-size:13px; color:var(--text-muted); flex:1; min-width:240px;">
+              <strong style="color:var(--heading);">Исходное описание:</strong> «${esc(tw.rawText)}»
+            </div>
+            <button type="button" class="btn sm" id="btnWizBack">← Изменить текст</button>
+          </section>
+
+          <!-- Clarifying Questions Form -->
+          <section class="card" style="padding:18px 20px;">
+            <div class="editor-grid" style="gap:14px;">
+              <div class="editor-field" style="grid-column:1 / -1;">
+                <label>Название будущей схемы (${esc(nextCode)})</label>
+                <input id="wizTitle" type="text" value="${esc(ans.title !== undefined ? ans.title : draftScheme.title)}" />
+              </div>
+
+              ${qs.map(q => {
+                if (q.type === 'text_chips') {
+                  const key = q.id === 'cq_partner' ? 'partner' : (q.id === 'cq_target' ? 'target' : (q.id === 'cq_rail' ? 'rail' : 'legal'));
+                  const curVal = ans[key] !== undefined ? ans[key] : q.value;
+                  return `
+                    <div class="editor-field" ${key === 'legal' ? 'style="grid-column:1 / -1;"' : ''}>
+                      <label>${esc(q.label)}</label>
+                      <div style="font-size:11.5px; color:var(--text-soft); margin-bottom:5px;">${esc(q.hint)}</div>
+                      <input type="text" data-wiz-key="${key}" value="${esc(curVal)}" style="margin-bottom:6px;" />
+                      <div class="preset-chips">
+                        ${q.chips.map(ch => `<button type="button" class="chip ${curVal === ch ? 'active' : ''}" data-wiz-chip="${key}" data-wiz-val="${esc(ch)}">${esc(ch)}</button>`).join('')}
+                      </div>
+                    </div>
+                  `;
+                }
+                if (q.type === 'most_select') {
+                  const curM = ans.mostMode || q.mostMode;
+                  const curP = ans.mostPreset || q.mostPreset;
+                  return `
+                    <div class="editor-field">
+                      <label>${esc(q.label)}</label>
+                      <div style="font-size:11.5px; color:var(--text-soft); margin-bottom:6px;">${esc(q.hint)}</div>
+                      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                        <div class="mini-seg">
+                          <button type="button" class="mini-seg-btn ${curM === 'without' ? 'active' : ''}" data-wiz-most="without">Брокер</button>
+                          <button type="button" class="mini-seg-btn ${curM === 'with' ? 'active-amber' : ''}" data-wiz-most="with">${ico('bridge', 12)} Мост</button>
+                        </div>
+                        ${curM === 'with' ? `
+                          <select id="wizMostPreset" class="most-type-select">
+                            ${MOST_PRESETS.map(mp => `<option value="${mp.id}" ${mp.id === curP ? 'selected' : ''}>${esc(mp.label)}</option>`).join('')}
+                          </select>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `;
+                }
+                if (q.type === 'econ_row') {
+                  return `
+                    <div class="editor-field" style="grid-column:1 / -1;">
+                      <label>${esc(q.label)}</label>
+                      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:6px;">
+                        <div class="inline-num-field" style="gap:8px; padding:0 12px;">
+                          <span style="font-size:12px; color:var(--text-soft); white-space:nowrap;">Ставка (%):</span>
+                          <input id="wizFeePct" type="number" step="0.05" min="0.01" value="${ans.feePct !== undefined ? ans.feePct : q.targetFeePct}" style="width:68px; border:0; background:transparent; box-shadow:none; padding:0; text-align:right; font-family:var(--font-mono); font-weight:700;" />
+                        </div>
+                        <div class="inline-num-field" style="gap:8px; padding:0 12px;">
+                          <span style="font-size:12px; color:var(--text-soft); white-space:nowrap;">Оборот (млн/д):</span>
+                          <input id="wizVolMln" type="number" step="10" min="1" value="${ans.volMln !== undefined ? ans.volMln : q.dailyVolMln}" style="width:68px; border:0; background:transparent; box-shadow:none; padding:0; text-align:right; font-family:var(--font-mono); font-weight:700;" />
+                        </div>
+                        <div class="inline-num-field" style="gap:8px; padding:0 12px;">
+                          <span style="font-size:12px; color:var(--text-soft); white-space:nowrap;">Ср. чек (тыс. ₽):</span>
+                          <input id="wizTicketK" type="number" step="50" min="10" value="${ans.ticketK !== undefined ? ans.ticketK : q.avgTicketK}" style="width:68px; border:0; background:transparent; box-shadow:none; padding:0; text-align:right; font-family:var(--font-mono); font-weight:700;" />
+                        </div>
+                        <div style="display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600; color:var(--violet); cursor:pointer; padding:0 6px;">
+                          <input type="checkbox" id="wizIsHyp" ${ans.isHypothesis !== false ? 'checked' : ''} style="width:15px; height:15px; margin:0; padding:0; flex-shrink:0; cursor:pointer;" />
+                          <span onclick="document.getElementById('wizIsHyp').click()">В статусе «Гипотеза»</span>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }
+                return `
+                  <div class="editor-field" style="grid-column:1 / -1;">
+                    <label>${esc(q.label)}</label>
+                    <div style="font-size:11.5px; color:var(--text-soft); margin-bottom:5px;">${esc(q.hint)}</div>
+                    <textarea id="wizExtra" placeholder="Например: нужно проверить лимит 1 млн ₽ в сутки и готовность к обратному выводу...">${esc(ans.extra || '')}</textarea>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
+              <span style="font-size:12.5px; color:var(--text-muted);">Будет сформировано <strong>${draftScheme.individualQuestions.length} индивидуальных вопросов</strong> специально для ${esc(nextCode)}.</span>
+              <button type="button" class="btn primary" id="btnWizCreateScheme">${ico('plus', 14)} Создать схему ${esc(nextCode)} в реестре</button>
+            </div>
+          </section>
+
+          <!-- Live Preview of Resulting Scheme -->
+          <section class="card">
+            <div class="card-header">
+              <strong style="font-size:13.5px; color:var(--heading);">Предпросмотр новой схемы ${esc(nextCode)} · ${esc(draftScheme.shortTitle)}</strong>
+              <span class="badge mono">${fmt(draftCalc.effectiveCostPct, 2)}% · ${fmt(draftEff.econ.dailyVolMln)} млн ₽/д</span>
+            </div>
+            <div class="card-body" style="padding:16px 18px;">
+              <div class="svg-stage ${draftEff.isHypothesis ? 'is-hypothesis' : ''}">${draftSvg}</div>
+            </div>
+          </section>
+        `;
+
+        fitAllSvgTexts(document.getElementById('wizSvg'));
+
+        el.querySelectorAll('#builderModeSwitch [data-bmode]').forEach(btn => btn.addEventListener('click', () => {
+          b.mode = btn.dataset.bmode; persistBuilderState(); renderBuilderView();
+        }));
+        document.getElementById('btnWizBack').addEventListener('click', () => { tw.step = 1; renderBuilderView(); });
+        document.getElementById('wizTitle').addEventListener('change', (e) => { tw.ans.title = e.target.value; renderBuilderView(); });
+        el.querySelectorAll('[data-wiz-key]').forEach(inp => inp.addEventListener('change', () => {
+          tw.ans[inp.dataset.wizKey] = inp.value; renderBuilderView();
+        }));
+        el.querySelectorAll('[data-wiz-chip]').forEach(ch => ch.addEventListener('click', () => {
+          tw.ans[ch.dataset.wizChip] = ch.dataset.wizVal; renderBuilderView();
+        }));
+        el.querySelectorAll('[data-wiz-most]').forEach(btn => btn.addEventListener('click', () => {
+          tw.ans.mostMode = btn.dataset.wizMost; renderBuilderView();
+        }));
+        const wmp = document.getElementById('wizMostPreset');
+        if (wmp) wmp.addEventListener('change', () => { tw.ans.mostPreset = wmp.value; renderBuilderView(); });
+        document.getElementById('wizFeePct').addEventListener('change', (e) => { tw.ans.feePct = parseFloat(e.target.value) || 0.30; renderBuilderView(); });
+        document.getElementById('wizVolMln').addEventListener('change', (e) => { tw.ans.volMln = parseInt(e.target.value, 10) || 200; renderBuilderView(); });
+        document.getElementById('wizTicketK').addEventListener('change', (e) => { tw.ans.ticketK = parseInt(e.target.value, 10) || 250; renderBuilderView(); });
+        document.getElementById('wizIsHyp').addEventListener('change', (e) => { tw.ans.isHypothesis = e.target.checked; renderBuilderView(); });
+        document.getElementById('wizExtra').addEventListener('change', (e) => { tw.ans.extra = e.target.value; });
+
+        document.getElementById('btnWizCreateScheme').addEventListener('click', () => {
+          // Capture latest live values in case user didn't blur an input
+          tw.ans.title = (document.getElementById('wizTitle').value || '').trim();
+          el.querySelectorAll('[data-wiz-key]').forEach(inp => { tw.ans[inp.dataset.wizKey] = inp.value; });
+          tw.ans.feePct = parseFloat(document.getElementById('wizFeePct').value) || tw.parsed.targetFeePct;
+          tw.ans.volMln = parseInt(document.getElementById('wizVolMln').value, 10) || tw.parsed.dailyVolMln;
+          tw.ans.ticketK = parseInt(document.getElementById('wizTicketK').value, 10) || tw.parsed.avgTicketK;
+          tw.ans.isHypothesis = document.getElementById('wizIsHyp').checked;
+          tw.ans.extra = (document.getElementById('wizExtra').value || '').trim();
+
+          const created = QNLP.generateSchemeFromDescription(nextNum, tw.rawText, tw.parsed, tw.ans, MOST_PRESETS);
+          if (!Array.isArray(store.customSchemes)) store.customSchemes = [];
+          store.customSchemes.push(created);
+          if (!store.schemePrefs) store.schemePrefs = {};
+          store.schemePrefs[created.id] = {
+            variantIdx: 0,
+            direction: (created._initPref && created._initPref.direction) || 'in',
+            mostMode: (created._initPref && created._initPref.mostMode) || 'without',
+            mostPreset: (created._initPref && created._initPref.mostPreset) || 'rf_tech'
+          };
+          store.activeSchemeId = created.id;
+          store.viewMode = 'single';
+          ui.mostMode = store.schemePrefs[created.id].mostMode;
+          ui.mostPreset = store.schemePrefs[created.id].mostPreset;
+          ui.direction = store.schemePrefs[created.id].direction;
+          ui.activeTab = 'autoq';
+          tw.step = 1; tw.rawText = ''; tw.parsed = null; tw.ans = {};
+          saveStore(); renderAll();
+          showSavedToast(`Создана схема ${created.code} с индивидуальными вопросами`);
+        });
+        return;
+      }
+
+      // Step 1: Enter free-text route description
+      el.innerHTML = `
+        <div class="scheme-hero">
+          <div class="hero-left">
+            <div class="hero-kicker">Добавить маршрут · Шаг 1 из 2 · По текстовому описанию (${esc(nextCode)})</div>
+            <h1>Добавить маршрут по описанию</h1>
+            <p class="scheme-summary">Опишите идею финансового маршрута своими словами — система разберёт участников, канал, юрисдикции и ставки, задаст уточняющие вопросы и соберёт интерактивную схему ${esc(nextCode)}.</p>
+          </div>
+          ${modeTabsHtml}
+        </div>
+
+        <section class="card" style="padding:20px 22px;">
+          <div class="editor-field" style="margin-bottom:12px;">
+            <label>Опишите маршрут свободным текстом</label>
+            <textarea id="wizRawInput" style="min-height:110px; font-size:14px; line-height:1.55;" placeholder="Например: Хотим принимать рубли по СБП через Озон Банк, дальше через ООО Мост как IT-оператор отправлять на личные счета клиентов в Бакай Банк в Кыргызстане с транзитом в АльфаБрокер, оборот 150 млн в день, цель 0,35%...">${esc(tw.rawText)}</textarea>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--text-soft); margin-bottom:6px;">Быстрые примеры (клик — подставить):</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${examples.map((ex, i) => `<button type="button" class="btn sm ghost" style="justify-content:flex-start; text-align:left; white-space:normal; line-height:1.4; padding:7px 10px; border:1px dashed var(--border);" data-wiz-ex="${i}">${ico('sparkle', 12)} ${esc(ex)}</button>`).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="button" class="btn primary" id="btnWizAnalyze">${ico('sparkle', 14)} Проанализировать и задать уточняющие вопросы →</button>
+          </div>
+        </section>
+      `;
+
+      el.querySelectorAll('#builderModeSwitch [data-bmode]').forEach(btn => btn.addEventListener('click', () => {
+        b.mode = btn.dataset.bmode; persistBuilderState(); renderBuilderView();
+      }));
+      el.querySelectorAll('[data-wiz-ex]').forEach(btn => btn.addEventListener('click', () => {
+        const txt = examples[Number(btn.dataset.wizEx)] || '';
+        tw.rawText = txt;
+        document.getElementById('wizRawInput').value = txt;
+      }));
+      document.getElementById('btnWizAnalyze').addEventListener('click', () => {
+        const txt = (document.getElementById('wizRawInput').value || '').trim();
+        if (!txt) {
+          document.getElementById('wizRawInput').focus();
+          showSavedToast('Введите краткое описание маршрута');
+          return;
+        }
+        tw.rawText = txt;
+        tw.parsed = QNLP.parseRouteDescription(txt);
+        tw.ans = {
+          partner: tw.parsed.rfPartnerName || undefined,
+          target: tw.parsed.targetBankName || undefined,
+          rail: tw.parsed.railIn,
+          mostMode: tw.parsed.mostMode,
+          mostPreset: tw.parsed.mostPreset,
+          legal: tw.parsed.legalBasis,
+          feePct: tw.parsed.targetFeePct,
+          volMln: tw.parsed.dailyVolMln,
+          ticketK: tw.parsed.avgTicketK,
+          isHypothesis: true,
+          extra: ''
+        };
+        tw.step = 2;
+        renderBuilderView();
+      });
+      return;
+    }
 
     if (b.mode === 'template') {
       const baseScheme = getScheme(b.templateId);
@@ -3250,12 +3553,9 @@
           <div class="hero-left">
             <div class="hero-kicker">Добавить маршрут · Создание новой схемы (${esc(nextCode)})</div>
             <h1>Добавить маршрут</h1>
-            <p class="scheme-summary">Создайте маршрут с нуля из 5 блоков или на основе любой существующей схемы — исходная схема при этом не изменится.</p>
+            <p class="scheme-summary">Создайте маршрут по текстовому описанию, с нуля из 5 блоков или на основе любой существующей схемы — исходная схема при этом не изменится.</p>
           </div>
-          <div class="segmented" id="builderModeSwitch">
-            <button class="seg-btn" data-bmode="scratch">С нуля (5 блоков)</button>
-            <button class="seg-btn active" data-bmode="template">На основе существующей схемы</button>
-          </div>
+          ${modeTabsHtml}
         </div>
 
         <section class="card" style="padding:18px 20px;">
@@ -3378,10 +3678,7 @@
           <p class="scheme-summary">Выберите «С нуля» для сборки из 5 блоков или «На основе схемы» для быстрого клонирования и доработки существующего маршрута.</p>
         </div>
         <div class="hero-right-col">
-          <div class="segmented" id="builderModeSwitch">
-            <button class="seg-btn active" data-bmode="scratch">С нуля (5 блоков)</button>
-            <button class="seg-btn" data-bmode="template">На основе существующей схемы</button>
-          </div>
+          ${modeTabsHtml}
           <div class="kpi-two-row">
             <div class="kpi-mini ${evalRes.ratingTone === 'good' ? 'accent-green' : 'accent-amber'}" style="cursor:default;">
               <span class="km-top">ИИ-оценка</span>
