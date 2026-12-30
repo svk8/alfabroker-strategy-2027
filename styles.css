@@ -458,6 +458,22 @@ html, body {
 .btn.sm { padding: 5px 10px; font-size: 12.5px; border-radius: 9px; }
 .btn.icon { padding: 6px 10px; }
 
+.inline-num-field {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 34px; padding: 0 11px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface);
+  font-size: 12px; font-weight: 600; color: var(--text-muted);
+  white-space: nowrap; box-sizing: border-box;
+}
+.inline-num-field input {
+  width: 58px; border: none; outline: none; background: transparent;
+  color: var(--heading); font-family: var(--font-mono); font-size: 13px; font-weight: 700;
+  text-align: right;
+}
+[data-style="neo"] .inline-num-field {
+  background: var(--bg); border: none;
+  box-shadow: inset 2px 2px 5px var(--sh-dark), inset -2px -2px 5px var(--sh-light);
+}
 .count-pill {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 18px; height: 18px; padding: 0 5px;
