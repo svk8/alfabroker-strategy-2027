@@ -871,10 +871,51 @@ svg.flow-svg .svg-heading { font-family: var(--font-heading); }
 .node-group { cursor: pointer; }
 .node-rect { fill: var(--node-bg); stroke: var(--border); stroke-width: 1.2; transition: stroke 0.18s ease, stroke-width 0.18s ease; }
 .node-group:hover .node-rect { stroke: var(--primary); stroke-width: 1.8; }
-.node-group.selected .node-rect, .node-group.sim-active .node-rect { stroke: var(--primary); stroke-width: 2.2; }
+.node-group.selected .node-rect, .node-group.focused .node-rect { stroke: var(--primary-border); stroke-width: 1.6; }
+.node-group.sim-active .node-rect { stroke: var(--primary); stroke-width: 2; }
 .node-group.partner-node .node-rect { stroke: var(--primary); stroke-width: 1.6; }
 .node-group.warn-node .node-rect { stroke: var(--amber); stroke-dasharray: 5 3; stroke-width: 1.8; }
 .node-group.sim-error .node-rect { stroke: var(--rose) !important; stroke-width: 2.6 !important; }
+
+/* Running Shimmer / Sheen Border on Selected Node */
+.node-shimmer-glow,
+.node-shimmer-core {
+  fill: none;
+  pointer-events: none;
+  opacity: 0;
+  stroke-linecap: round;
+  transition: opacity 0.22s ease;
+}
+.node-group.focused .node-shimmer-glow,
+.node-group.selected .node-shimmer-glow {
+  opacity: 0.92;
+  stroke: var(--primary);
+  stroke-width: 3.4;
+  stroke-dasharray: 26 74;
+  animation: nodeBorderShimmer 2.5s linear infinite;
+  filter: drop-shadow(0 0 5px var(--primary));
+}
+.node-group.focused .node-shimmer-core,
+.node-group.selected .node-shimmer-core {
+  opacity: 0.95;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  stroke-dasharray: 10 90;
+  animation: nodeBorderShimmerCore 2.5s linear infinite;
+}
+.node-group.warn-node.focused .node-shimmer-glow,
+.node-group.warn-node.selected .node-shimmer-glow {
+  stroke: var(--violet);
+  filter: drop-shadow(0 0 5px var(--violet));
+}
+@keyframes nodeBorderShimmer {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
+}
+@keyframes nodeBorderShimmerCore {
+  from { stroke-dashoffset: -8; }
+  to { stroke-dashoffset: -108; }
+}
 
 .flow-path { fill: none; stroke-linecap: round; transition: opacity 0.2s ease, stroke-width 0.2s ease; }
 .flow-path.money { stroke: var(--emerald); stroke-width: 3; }
