@@ -546,7 +546,7 @@
     if (ui.mostMode === 'with') {
       signals.push({
         tone: 'warn',
-        title: 'Включён режим «С МОСТОМ» — проверьте добавленную ценность',
+        title: 'Включён режим «Мост» — проверьте добавленную ценность',
         text: `В этой схеме МОСТ даёт: ${scheme.roleMostWith}. Убедитесь, что дополнительная комиссия и срок регистрации МОСТА окупаются.`
       });
     }
@@ -627,6 +627,7 @@
     });
   }
 
+  // ---------- Build Participant Nodes (AlfaBroker ALWAYS in KR zone; Money -> Client KR Account -> Transit -> AlfaBroker; Optional ООО «Мост» in RF) ----------
   function buildNodes(scheme, variant, eff, calc) {
     const isWithMost = ui.mostMode === 'with';
     const isOut = ui.direction === 'out';
@@ -634,22 +635,24 @@
     const pMeta = variant.partnerMeta || {};
     const tMeta = (scheme.targetBank && scheme.targetBank.meta) || {};
     const dMeta = (scheme.destAccount && scheme.destAccount.meta) || {};
+    const mp = getMostPreset(ui.mostPreset);
+    const bankShort = cleanText(scheme.targetBank.name);
 
     const raw = {
       client_rf: {
         id: 'client_rf', icon: 'user',
         type: 'Физлицо',
         jurisdiction: 'РФ',
-        title: isOut ? 'Получатель возврата (RUB)' : 'Отправитель (RUB)',
-        routeFunction: isOut ? 'Получение возврата собственных средств' : 'Перевод собственных RUB со счёта в РФ',
+        title: isOut ? 'Получатель вывода (RUB)' : 'Отправитель (RUB)',
+        routeFunction: isOut ? 'Получение собственных средств на счёт в РФ' : 'Отправка собственных RUB в банк-партнёр РФ',
         method: isOut ? 'Зачисление на счёт / карту РФ' : cleanText(variant.railInSub || 'СБП / Межбанк / Карта'),
         legalBasis: 'Перевод собственных средств (Transfer to Self)',
         meta: {
-          title: isOut ? 'Получатель возврата (RUB)' : 'Отправитель (RUB)',
+          title: isOut ? 'Получатель вывода (RUB)' : 'Отправитель (RUB)',
           jurisdiction: 'РФ',
-          role: isOut ? 'Получатель обратного вывода собственных средств в РФ' : 'Инициатор перевода собственных рублевых средств',
+          role: isOut ? 'Получатель обратного вывода собственных средств в РФ' : 'Инициатор перевода собственных рублёвых средств',
           legalStatus: 'Физлицо · резидент РФ',
-          moneyIn: isOut ? 'RUB из зарубежного банка (возврат/вывод)' : '— (исходный источник)',
+          moneyIn: isOut ? 'RUB из банка КР (возврат/вывод)' : '— (исходный источник)',
           moneyOut: isOut ? '—' : 'RUB с личного счёта/карты в банке РФ',
           legalBasis: 'Перевод собственных средств (Transfer to Self)',
           fee: `Итоговая клиентская ставка: ${fmt(calc.clientRatePct, 2)}% (расчёт)`,
@@ -657,69 +660,92 @@
           agreements: 'Клиентская оферта'
         }
       },
-      platform: (() => {
-        const mp = getMostPreset(ui.mostPreset);
-        return {
-          id: 'platform', icon: isWithMost ? 'bridge' : 'building',
-          type: isWithMost ? mp.type : 'Брокер',
-          jurisdiction: isWithMost ? mp.jurisdiction : 'Кыргызстан',
-          title: isWithMost ? mp.title : 'ОсОО «АльфаБрокер»',
-          routeFunction: isWithMost ? mp.routeFunction : 'Онбординг, сверка ФИО (РФ = КР) и ордер',
-          method: isWithMost ? mp.method : 'Прямая схема (без МОСТА) · API',
-          legalBasis: isWithMost ? mp.legalBasis : 'Брокерский договор (КР)',
-          meta: {
-            title: isWithMost ? mp.title : 'ОсОО «АльфаБрокер»',
-            jurisdiction: isWithMost ? mp.jurisdiction : 'Кыргызстан',
-            role: isWithMost ? `${mp.routeFunction}. ${scheme.roleMostWith}` : scheme.roleMostWithout,
-            legalStatus: isWithMost ? `${mp.type} (${mp.jurisdiction})` : 'Брокер (лицензия КР)',
-            moneyIn: isWithMost ? 'Оптимально: 0 ₽ на себя (только IT/UI и ордера)' : 'Отдельный этап: пополнение брокерского счёта из банка КР',
-            moneyOut: isWithMost ? 'Платёжные инструкции / API-ордера' : 'Вывод по поручению клиента',
-            legalBasis: isWithMost ? mp.legalBasis : 'Брокерский договор (КР)',
-            fee: `Наша маржа: ${fmt(calc.marginPct, 2)}% (${fmtRub(calc.opProfitDay)}/д)`,
-            openQuestions: isWithMost ? 'Окупает ли добавление юрлица ООО «Мост» его юридический и комиссионный оверхед?' : 'Нужна ли российская IT-обвязка для договора с банком РФ?',
-            agreements: scheme.statusNote
-          }
-        };
-      })(),
+      most_node: {
+        id: 'most_node', icon: 'bridge',
+        type: mp.type,
+        jurisdiction: mp.jurisdiction,
+        title: mp.title,
+        routeFunction: mp.routeFunction,
+        method: mp.method,
+        legalBasis: mp.legalBasis,
+        meta: {
+          title: mp.title,
+          jurisdiction: mp.jurisdiction,
+          role: `${mp.routeFunction}. ${scheme.roleMostWith}`,
+          legalStatus: `${mp.type} (${mp.jurisdiction})`,
+          moneyIn: 'Оптимально: 0 ₽ на себя (только IT/UI, KYC и ордера)',
+          moneyOut: 'Платёжные инструкции / API-ордера',
+          legalBasis: mp.legalBasis,
+          fee: `Наша маржа: ${fmt(calc.marginPct, 2)}% (${fmtRub(calc.opProfitDay)}/д)`,
+          openQuestions: 'Окупает ли добавление ООО «Мост» его юридический и комиссионный оверхед?',
+          agreements: scheme.statusNote
+        }
+      },
       partner: {
         id: 'partner', icon: 'landmark',
         type: inferPartnerType(variant),
         jurisdiction: inferJurisdiction(pMeta.jurisdiction || variant.partnerLegal || variant.partnerBadge, 'РФ'),
         title: cleanText(variant.partnerName),
-        routeFunction: cleanText((variant.partnerBullets && variant.partnerBullets[0]) || pMeta.role || 'Приём RUB и расчётный контур'),
+        routeFunction: cleanText((variant.partnerBullets && variant.partnerBullets[0]) || pMeta.role || 'Приём RUB в РФ и прямой перевод на счёт клиента'),
         method: cleanText((variant.railInSub || '') + (variant.railCrossSub ? ' → ' + variant.railCrossSub : '')),
         legalBasis: cleanText(pMeta.legalBasis || 'Договор расчётного партнёрства · 115-ФЗ'),
         meta: Object.assign({ title: cleanText(variant.partnerName) }, pMeta)
       },
-      target_bank: {
-        id: 'target_bank', icon: 'landmark',
-        type: 'Банк-получатель',
-        jurisdiction: inferJurisdiction(tMeta.jurisdiction || scheme.targetBank.name, targetJur),
-        title: cleanText(scheme.targetBank.name),
-        routeFunction: cleanText(variant.targetBankLine || (scheme.targetBank.bullets && scheme.targetBank.bullets[0]) || 'Приём RUB без конвертации и зачисление'),
-        method: cleanText(variant.railCrossSub || 'Корсчёт ЛОРО/НОСТРО · RUB'),
-        legalBasis: cleanText(tMeta.legalBasis || 'Корреспондентский счёт и договор банковского счёта'),
-        meta: Object.assign({ title: cleanText(scheme.targetBank.name) }, tMeta)
+      client_kr: {
+        id: 'client_kr', icon: 'card',
+        type: 'Личный счёт в банке',
+        jurisdiction: inferJurisdiction(tMeta.jurisdiction || bankShort, targetJur),
+        title: `Счёт клиента · ${bankShort}`,
+        routeFunction: isOut
+          ? 'Приём средств от ОсОО «АльфаБрокер» и вывод RUB в РФ'
+          : 'Деньги поступают сразу на счёт клиента (RUB → RUB, без FX)',
+        method: cleanText(variant.railCrossSub || 'Прямой корсчёт ЛОРО/НОСТРО · транзит в Брокер (согласовано с ESB)'),
+        legalBasis: cleanText(dMeta.legalBasis || 'Личный счёт физлица (Transfer to Self) + транзит (согласовано с ESB)'),
+        meta: {
+          title: `Счёт клиента · ${bankShort}`,
+          jurisdiction: inferJurisdiction(tMeta.jurisdiction || bankShort, targetJur),
+          role: 'Личный рублёвый счёт того же клиента в банке КР: деньги от партнёра РФ зачисляются напрямую на счёт клиента и транзитом уходят в ОсОО «АльфаБрокер» (согласовано с ESB).',
+          legalStatus: 'Личный счёт физлица в коммерческом банке КР (НБКР)',
+          moneyIn: isOut ? 'RUB с брокерского счёта ОсОО «АльфаБрокер»' : `Прямое зачисление RUB от ${cleanText(variant.partnerName)} без конвертации`,
+          moneyOut: isOut ? `Обратный перевод RUB в ${cleanText(variant.partnerName)}` : 'Транзит RUB на брокерский счёт в ОсОО «АльфаБрокер» (согласовано с ESB)',
+          legalBasis: 'Договор банковского счёта физлица (Transfer to Self) + поручение на транзит (ESB)',
+          fee: tMeta.fee || 'В рамках банковского тарифа / 0% на транзит',
+          openQuestions: tMeta.openQuestions || 'Тиражирование согласованной с ESB транзитной модели на Айыл / Элдик / ФКБ',
+          agreements: 'Транзитная схема через личный счёт клиента согласована с ESB'
+        }
       },
-      dest_account: {
-        id: 'dest_account', icon: 'card',
-        type: isOut ? 'Счёт вывода' : 'Личный счёт',
-        jurisdiction: inferJurisdiction(dMeta.jurisdiction || scheme.destAccount.name, targetJur),
-        title: cleanText(scheme.destAccount.name),
-        routeFunction: cleanText((scheme.destAccount.bullets && scheme.destAccount.bullets[0]) || 'Зачисление RUB на счёт того же физлица'),
-        method: isOut ? 'Списание RUB на обратный перевод' : 'RUB → RUB (без FX) · далее в АльфаБрокер',
-        legalBasis: cleanText(dMeta.legalBasis || 'Договор личного банковского счёта (Transfer to Self)'),
-        meta: Object.assign({ title: cleanText(scheme.destAccount.name) }, dMeta)
+      alfabroker: {
+        id: 'alfabroker', icon: 'building',
+        type: 'Брокер',
+        jurisdiction: 'Кыргызстан',
+        title: 'ОсОО «АльфаБрокер»',
+        routeFunction: isOut
+          ? 'Списание по поручению клиента на личный счёт в банке КР'
+          : 'Зачисление транзитом со счёта клиента в банке КР (согласовано с ESB)',
+        method: isWithMost ? 'Интеграция с банком КР + API от ООО «Мост»' : 'Прямая интеграция с банком КР · онбординг и KYC',
+        legalBasis: 'Брокерский договор (лицензия КР) + согласие ESB на транзит',
+        meta: {
+          title: 'ОсОО «АльфаБрокер»',
+          jurisdiction: 'Кыргызстан',
+          role: isWithMost ? 'Конечное зачисление на брокерский счёт в КР (транзитом через личный счёт клиента)' : scheme.roleMostWithout,
+          legalStatus: 'Лицензированный брокер в Кыргызской Республике',
+          moneyIn: isOut ? '—' : 'Транзитное зачисление RUB с личного счёта клиента в банке КР (согласовано с ESB)',
+          moneyOut: isOut ? 'Вывод RUB на личный счёт клиента в банке КР' : 'Операции клиента на брокерском счёте',
+          legalBasis: 'Брокерский договор (КР)',
+          fee: `Наша маржа: ${fmt(calc.marginPct, 2)}% (${fmtRub(calc.opProfitDay)}/д)`,
+          openQuestions: 'Автоматизация сверки транзитных зачислений по API со всеми банками КР',
+          agreements: `ESB: транзитный ход средств со счёта клиента в АльфаБрокер согласован. ${scheme.statusNote}`
+        }
       }
     };
 
     const novMap = eff.nodeOverrides || {};
     return {
       client_rf: applyNodeOv(raw.client_rf, novMap),
-      platform: applyNodeOv(raw.platform, novMap),
+      most_node: applyNodeOv(raw.most_node, novMap),
       partner: applyNodeOv(raw.partner, novMap),
-      target_bank: applyNodeOv(raw.target_bank, novMap),
-      dest_account: applyNodeOv(raw.dest_account, novMap)
+      client_kr: applyNodeOv(raw.client_kr, novMap),
+      alfabroker: applyNodeOv(raw.alfabroker, novMap)
     };
   }
 
@@ -727,7 +753,9 @@
   function buildSchemeAutoAnswers(scheme, variant, eff, nodes, calc) {
     const isWithMost = ui.mostMode === 'with';
     const isOut = ui.direction === 'out';
-    const nList = [nodes.client_rf, nodes.platform, nodes.partner, nodes.target_bank, nodes.dest_account];
+    const nList = isWithMost
+      ? [nodes.client_rf, nodes.most_node, nodes.partner, nodes.client_kr, nodes.alfabroker]
+      : [nodes.client_rf, nodes.partner, nodes.client_kr, nodes.alfabroker];
     const targetGap = calc.effectiveCostPct - 0.30;
     const rateVerdict = calc.effectiveCostPct <= 0.30
       ? `Укладывается в целевой ориентир 0,30% (текущая себестоимость ${fmt(calc.effectiveCostPct, 2)}%).`
@@ -741,15 +769,15 @@
       },
       {
         id: 'aq_legal',
-        q: 'Какое правовое основание у перевода и договорного контура?',
-        auto: `Базовое основание схемы: ${eff.legalBasis}. Ключевые основания по узлам: ${nodes.client_rf.legalBasis}; ${nodes.platform.legalBasis}; ${nodes.partner.legalBasis}; ${nodes.target_bank.legalBasis}.`
+        q: 'Какое правовое основание у перевода и транзита в ОсОО «АльфаБрокер»?',
+        auto: `Деньги от «${nodes.partner.title}» зачисляются сразу на «${nodes.client_kr.title}» (Transfer to Self) и далее транзитом идут в «${nodes.alfabroker.title}» (Кыргызстан) — транзитная схема уже согласована с ESB. Базовое основание: ${eff.legalBasis}.`
       },
       {
         id: 'aq_most',
-        q: 'Участвует ли проект МОСТ и какую ценность он даёт?',
+        q: 'Работаем напрямую (Брокер) или с участием ООО «Мост»?',
         auto: isWithMost
-          ? `Режим С МОСТОМ: задействовано юрлицо «${nodes.platform.title}» (${nodes.platform.type}, ${nodes.platform.jurisdiction}). Функция: ${nodes.platform.routeFunction}. Основание: ${nodes.platform.legalBasis}.`
-          : `Режим БЕЗ МОСТА: работает напрямую «${nodes.platform.title}» (${nodes.platform.type}, ${nodes.platform.jurisdiction}) — минимум посредников и накладных расходов.`
+          ? `Режим «Мост»: в контуре участвует «${nodes.most_node.title}» (${nodes.most_node.type}, ${nodes.most_node.jurisdiction}). Функция: ${nodes.most_node.routeFunction}. Основание: ${nodes.most_node.legalBasis}.`
+          : `Режим «Брокер»: работа без ООО «Мост» — минимум посредников, «${nodes.alfabroker.title}» (Кыргызстан) принимает средства транзитом со счёта клиента в банке КР.`
       },
       {
         id: 'aq_econ',
@@ -760,13 +788,13 @@
         id: 'aq_status',
         q: 'Подтверждён ли маршрут или это рабочая гипотеза?',
         auto: eff.isHypothesis
-          ? `Схема переведена в статус ГИПОТЕЗЫ (факт: ${eff.actualStatus}, решение: ${eff.decision}). Перед запуском необходимо подтвердить договорной и технический контур с «${nodes.partner.title}» и «${nodes.target_bank.title}».`
+          ? `Схема переведена в статус ГИПОТЕЗЫ (факт: ${eff.actualStatus}, решение: ${eff.decision}). Перед запуском необходимо подтвердить договорной и технический контур с «${nodes.partner.title}».`
           : `Рабочий статус: «${eff.actualStatus}» (решение: ${eff.decision}, готовность: ${eff.readiness}). Срок запуска: ${eff.timeline.summary}.`
       },
       {
         id: 'aq_kyc',
         q: 'Как организованы KYC, комплаенс 115-ФЗ и технический обмен (API)?',
-        auto: `Первичный KYC и сверка ФИО: «${nodes.platform.title}» (${nodes.platform.method}). Финансовый мониторинг 115-ФЗ и приём в РФ: «${nodes.partner.title}» (${nodes.partner.method}). Передача статусов и реестров — по API/Webhook.`
+        auto: `Первичный KYC и сверка ФИО: «${isWithMost ? nodes.most_node.title : nodes.alfabroker.title}». Финансовый мониторинг 115-ФЗ и приём в РФ: «${nodes.partner.title}» (${nodes.partner.method}). Передача статусов и реестров — по API/Webhook.`
       },
       {
         id: 'aq_timeline',
@@ -776,7 +804,7 @@
       {
         id: 'aq_reverse',
         q: 'Поддерживается ли обратный вывод и как обрабатываются возвраты?',
-        auto: `Текущий режим просмотра: ${isOut ? 'Обратный вывод (в РФ)' : 'Ввод средств (из РФ)'}. Возврат при ошибке реквизитов — на исходный счёт «${nodes.client_rf.title}» (T+1..T+3) с обязательным пакетом подтверждающих документов по 115-ФЗ.`
+        auto: `Текущий режим просмотра: ${isOut ? 'Обратный вывод (в РФ)' : 'Ввод средств (из РФ)'}. При обратном выводе средства идут из «${nodes.alfabroker.title}» через «${nodes.client_kr.title}» обратно на счёт «${nodes.client_rf.title}» с пакетом документов по 115-ФЗ.`
       }
     ];
   }
@@ -785,47 +813,48 @@
   function buildSimSteps(scheme, variant, calc) {
     const isOut = ui.direction === 'out';
     const isWithMost = ui.mostMode === 'with';
-    const actorName = isWithMost ? 'МОСТ' : 'АльфаБрокер';
+    const actorName = isWithMost ? getMostPreset(ui.mostPreset).title : 'ОсОО «АльфаБрокер»';
+    const actorNode = isWithMost ? 'most_node' : 'alfabroker';
     const feeRub = ui.simAmount * (calc.effectiveCostPct / 100);
     const netRub = Math.max(0, ui.simAmount - feeRub);
 
     if (ui.simScenario === 'refund') {
       return [
-        { label: '1. Ордер', title: `Шаг 1. Создание заявки в ${actorName}`, desc: `Клиент инициирует перевод ${fmt(ui.simAmount)} ₽. Сформирован KYC-пакет и API-ордер.`, nodes: ['client_rf', 'platform'], paths: ['path-api-1', 'path-api-2'], feeShown: 0, balance: ui.simAmount },
+        { label: '1. Ордер', title: `Шаг 1. Создание заявки (${actorName})`, desc: `Клиент инициирует перевод ${fmt(ui.simAmount)} ₽. Сформирован KYC-пакет и API-ордер.`, nodes: ['client_rf', actorNode], paths: [isWithMost ? 'path-api-1' : 'path-api-direct', isWithMost ? 'path-api-2' : 'path-api-4'], feeShown: 0, balance: ui.simAmount },
         { label: '2. Приём', title: `Шаг 2. Приём средств в ${variant.partnerName}`, desc: `Средства ${fmt(ui.simAmount)} ₽ поступили на приёмный контур (${variant.railInSub}).`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
-        { label: '3. Отправка', title: `Шаг 3. Передача в ${scheme.targetBank.name}`, desc: `Партнёр направляет перевод по каналу «${variant.railCrossSub}».`, nodes: ['partner', 'target_bank'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
-        { label: '4. Ошибка', isErr: true, title: 'Шаг 4. Отказ зачисления (несовпадение ФИО / реквизитов)', desc: `Принимающий банк отклоняет зачисление из-за несовпадения реквизитов или статуса счёта.`, nodes: ['target_bank'], paths: ['path-unconf-1'], feeShown: feeRub, balance: netRub },
-        { label: '5. Возврат', isErr: true, title: 'Шаг 5. Автоматический возврат средств (T+1 / T+3)', desc: `Средства возвращаются по корсчёту в ${variant.partnerName} с фиксацией причины возврата.`, nodes: ['target_bank', 'partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
-        { label: '6. Вернулись', title: 'Шаг 6. Возврат клиенту в РФ + Webhook', desc: `Клиент получает возврат на исходный счёт РФ; статус RETURNED передаётся в ${actorName}.`, nodes: ['partner', 'client_rf', 'platform'], paths: ['path-money-1', 'path-api-3'], feeShown: 0, balance: ui.simAmount }
+        { label: '3. Перевод', title: `Шаг 3. Отправка сразу на счёт клиента в КР`, desc: `Партнёр направляет перевод по каналу «${variant.railCrossSub}».`, nodes: ['partner', 'client_kr'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+        { label: '4. Ошибка', isErr: true, title: 'Шаг 4. Отказ зачисления (несовпадение ФИО / реквизитов)', desc: `Банк КР отклоняет зачисление на личный счёт клиента из-за несовпадения реквизитов.`, nodes: ['client_kr'], paths: ['path-unconf-1'], feeShown: feeRub, balance: netRub },
+        { label: '5. Возврат', isErr: true, title: 'Шаг 5. Автоматический возврат средств (T+1 / T+3)', desc: `Средства возвращаются по корсчёту в ${variant.partnerName} с фиксацией причины возврата.`, nodes: ['client_kr', 'partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+        { label: '6. Вернулись', title: 'Шаг 6. Возврат клиенту в РФ + Webhook', desc: `Клиент получает возврат на исходный счёт РФ; статус RETURNED передаётся в ${actorName}.`, nodes: ['partner', 'client_rf', actorNode], paths: ['path-money-1', 'path-api-4'], feeShown: 0, balance: ui.simAmount }
       ];
     }
     if (ui.simScenario === 'hold') {
       return [
-        { label: '1. Ордер', title: `Шаг 1. Создание заявки в ${actorName}`, desc: `Клиент отправляет поручение на ${fmt(ui.simAmount)} ₽ с базовыми данными KYC.`, nodes: ['client_rf', 'platform'], paths: ['path-api-1', 'path-api-2'], feeShown: 0, balance: ui.simAmount },
+        { label: '1. Ордер', title: `Шаг 1. Создание заявки (${actorName})`, desc: `Клиент отправляет поручение на ${fmt(ui.simAmount)} ₽ с базовыми данными KYC.`, nodes: ['client_rf', actorNode], paths: [isWithMost ? 'path-api-1' : 'path-api-direct'], feeShown: 0, balance: ui.simAmount },
         { label: '2. Приём', title: `Шаг 2. Поступление RUB в ${variant.partnerName}`, desc: `Деньги (${fmt(ui.simAmount)} ₽) зачислены на приёмный контур партнёра.`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
-        { label: '3. HOLD', isErr: true, title: 'Шаг 3. Приостановка по 115-ФЗ / AML-триггеру', desc: `Сработало правило финмониторинга (дневной лимит или нетипичная сумма). Платёж переведён в статус HOLD.`, nodes: ['partner'], paths: ['path-api-3'], feeShown: 0, balance: ui.simAmount },
-        { label: '4. Запрос', isErr: true, title: `Шаг 4. Запрос документов через API ${actorName}`, desc: `Партнёр отправляет webhook HOLD_DOC_REQUIRED: запрос подтверждения источника средств.`, nodes: ['partner', 'platform', 'client_rf'], paths: ['path-api-3', 'path-api-1'], feeShown: 0, balance: ui.simAmount },
-        { label: '5. Решение', title: 'Шаг 5. Комплаенс-разбор (SLA 2–24 ч)', desc: `Офицер финмониторинга проверяет документы: разблокировка в КР или отказ с возвратом.`, nodes: ['partner'], paths: ['path-api-2'], feeShown: feeRub, balance: netRub },
-        { label: '6. Итог', title: 'Шаг 6. Закрытие инцидента и запись в журнал', desc: `Платёж завершён или безопасно возвращён с записью в аудит-лог.`, nodes: ['partner', 'platform'], paths: ['path-api-3'], feeShown: feeRub, balance: netRub }
+        { label: '3. HOLD', isErr: true, title: 'Шаг 3. Приостановка по 115-ФЗ / AML-триггеру', desc: `Сработало правило финмониторинга (дневной лимит или нетипичная сумма). Платёж переведён в статус HOLD.`, nodes: ['partner'], paths: ['path-api-4'], feeShown: 0, balance: ui.simAmount },
+        { label: '4. Запрос', isErr: true, title: `Шаг 4. Запрос документов через API`, desc: `Партнёр отправляет webhook HOLD_DOC_REQUIRED: запрос подтверждения источника средств.`, nodes: ['partner', actorNode, 'client_rf'], paths: ['path-api-4'], feeShown: 0, balance: ui.simAmount },
+        { label: '5. Решение', title: 'Шаг 5. Комплаенс-разбор (SLA 2–24 ч)', desc: `Офицер финмониторинга проверяет документы: разблокировка в КР или отказ с возвратом.`, nodes: ['partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+        { label: '6. Итог', title: 'Шаг 6. Закрытие инцидента и запись в журнал', desc: `Платёж завершён или безопасно возвращён с записью в аудит-лог.`, nodes: ['partner', actorNode], paths: ['path-api-4'], feeShown: feeRub, balance: netRub }
       ];
     }
     if (isOut) {
       return [
-        { label: '1. Заявка', title: `Шаг 1. Заявка на обратный вывод (${actorName})`, desc: `Клиент инициирует обратный вывод ${fmt(ui.simAmount)} ₽ со счёта в ${scheme.targetBank.name} на счёт в банке РФ.`, nodes: ['dest_account', 'platform'], paths: ['path-api-4', 'path-api-2'], feeShown: 0, balance: ui.simAmount },
-        { label: '2. Списание', title: `Шаг 2. Списание со счёта клиента в ${scheme.targetBank.name}`, desc: `Зарубежный банк списывает ${fmt(ui.simAmount)} ₽ с основанием «возврат собственных средств».`, nodes: ['dest_account', 'target_bank'], paths: ['path-money-3'], feeShown: 0, balance: ui.simAmount },
-        { label: '3. Обратный мост', title: `Шаг 3. Обратный перевод → ${variant.partnerName}`, desc: `Перевод RUB по корсчёту в обратном направлении с пакетом документов для комплаенса РФ.`, nodes: ['target_bank', 'partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+        { label: '1. Заявка', title: `Шаг 1. Поручение на обратный вывод (${actorName})`, desc: `Клиент инициирует вывод ${fmt(ui.simAmount)} ₽ из ОсОО «АльфаБрокер» транзитом через свой счёт в КР на счёт в РФ.`, nodes: ['alfabroker', 'client_kr'], paths: ['path-money-3'], feeShown: 0, balance: ui.simAmount },
+        { label: '2. Транзит', title: `Шаг 2. Перевод из ОсОО «АльфаБрокер» на личный счёт в КР`, desc: `Средства (${fmt(ui.simAmount)} ₽) зачисляются на личный счёт клиента в ${scheme.targetBank.name}.`, nodes: ['alfabroker', 'client_kr'], paths: ['path-money-3'], feeShown: 0, balance: ui.simAmount },
+        { label: '3. Обратный мост', title: `Шаг 3. Перевод RUB из банка КР → ${variant.partnerName}`, desc: `Перевод RUB по корсчёту в обратном направлении с пакетом документов для 115-ФЗ РФ.`, nodes: ['client_kr', 'partner'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
         { label: '4. 115-ФЗ РФ', title: 'Шаг 4. Входящий контроль 115-ФЗ в РФ', desc: `${variant.partnerName} проверяет ФИО и удерживает себестоимость ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(feeRub)}).`, nodes: ['partner'], paths: ['path-fee-1'], feeShown: feeRub, balance: netRub },
         { label: '5. Выплата', title: 'Шаг 5. Зачисление на счёт клиента в банке РФ', desc: `Чистая сумма ${fmt(netRub)} ₽ зачисляется на личный рублёвый счёт клиента в РФ.`, nodes: ['partner', 'client_rf'], paths: ['path-money-1'], feeShown: feeRub, balance: netRub },
-        { label: '6. Вебхук', title: `Шаг 6. Подтверждение и сверка реестра`, desc: `Финальный статус CREDITED_RF передаётся в ${actorName}.`, nodes: ['client_rf', 'platform'], paths: ['path-api-3', 'path-api-1'], feeShown: feeRub, balance: netRub }
+        { label: '6. Сверка', title: `Шаг 6. Подтверждение и сверка реестра (API)`, desc: `Финальный статус CREDITED_RF передаётся в ОсОО «АльфаБрокер».`, nodes: ['client_rf', 'alfabroker'], paths: ['path-api-4'], feeShown: feeRub, balance: netRub }
       ];
     }
     return [
-      { label: '1. KYC', title: `Шаг 1. Инициация в ${actorName} и сверка KYC`, desc: `Клиент создаёт заявку на ${fmt(ui.simAmount)} ₽. Проверяется паспорт РФ и совпадение ФИО; API-ордер уходит партнёру.`, nodes: ['client_rf', 'platform'], paths: ['path-api-1', 'path-api-2'], feeShown: 0, balance: ui.simAmount },
-      { label: '2. Приём', title: `Шаг 2. Приём рублей в РФ (${variant.railInSub})`, desc: `Клиент оплачивает ${fmt(ui.simAmount)} ₽. Деньги поступают на приёмный контур ${variant.partnerName}.`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
-      { label: '3. 115-ФЗ', title: 'Шаг 3. Комплаенс 115-ФЗ и контроль лимитов', desc: `${variant.partnerName} проверяет KYC-пакет, статус Transfer to Self и лимиты ЦБ РФ.`, nodes: ['partner'], paths: ['path-api-2'], feeShown: 0, balance: ui.simAmount },
-      { label: '4. Комиссия', title: 'Шаг 4. Расчёт комиссий и клиринг', desc: `Удерживается расчётная себестоимость маршрута ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(feeRub)} с ${fmtRub(ui.simAmount)}).`, nodes: ['partner'], paths: ['path-fee-1'], feeShown: feeRub, balance: netRub },
-      { label: '5. Перевод', title: `Шаг 5. Перевод RUB → ${scheme.targetBank.name}`, desc: `Средства (${fmt(netRub)} ₽) направляются через «${variant.railCrossSub}» в RUB без FX-потерь.`, nodes: ['partner', 'target_bank'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
-      { label: '6. Зачислено', title: 'Шаг 6. Зачисление на счёт клиента и Webhook', desc: `Зачислено ${fmt(netRub)} ₽ на личный счёт клиента. Статус возвращается в ${actorName}.`, nodes: ['target_bank', 'dest_account', 'platform'], paths: ['path-money-3', 'path-api-4', 'path-api-3'], feeShown: feeRub, balance: netRub }
+      { label: '1. KYC', title: `Шаг 1. Заявка клиента и сверка ФИО (${actorName})`, desc: `Клиент создаёт заявку на ${fmt(ui.simAmount)} ₽. Проверяется паспорт РФ и совпадение ФИО со счётом в КР.`, nodes: ['client_rf', actorNode], paths: [isWithMost ? 'path-api-1' : 'path-api-direct'], feeShown: 0, balance: ui.simAmount },
+      { label: '2. Приём', title: `Шаг 2. Приём рублей в РФ (${variant.railInSub})`, desc: `Клиент отправляет ${fmt(ui.simAmount)} ₽. Средства поступают в ${variant.partnerName}.`, nodes: ['client_rf', 'partner'], paths: ['path-money-1'], feeShown: 0, balance: ui.simAmount },
+      { label: '3. Комиссия', title: 'Шаг 3. Комплаенс 115-ФЗ и расчёт комиссий', desc: `${variant.partnerName} проводит контроль 115-ФЗ и удерживает себестоимость ${fmt(calc.effectiveCostPct, 2)}% (${fmtRub(feeRub)}).`, nodes: ['partner'], paths: ['path-fee-1'], feeShown: feeRub, balance: netRub },
+      { label: '4. В КР', title: `Шаг 4. Зачисление СРАЗУ на личный счёт клиента в КР`, desc: `Средства (${fmt(netRub)} ₽) зачисляются напрямую на личный рублёвый счёт клиента в ${scheme.targetBank.name} (RUB → RUB без FX).`, nodes: ['partner', 'client_kr'], paths: ['path-money-2'], feeShown: feeRub, balance: netRub },
+      { label: '5. Транзит', title: 'Шаг 5. Транзит со счёта клиента в ОсОО «АльфаБрокер»', desc: `Согласовано с ESB: ${fmt(netRub)} ₽ транзитом зачисляются с личного счёта клиента на брокерский счёт в ОсОО «АльфаБрокер» (Кыргызстан).`, nodes: ['client_kr', 'alfabroker'], paths: ['path-money-3'], feeShown: feeRub, balance: netRub },
+      { label: '6. Сверка', title: 'Шаг 6. Подтверждение статуса и сверка реестра (API)', desc: `Зачислено ${fmt(netRub)} ₽ на брокерский счёт клиента. Реестр и статус синхронизированы по API.`, nodes: ['alfabroker', 'partner'], paths: ['path-api-4'], feeShown: feeRub, balance: netRub }
     ];
   }
 
@@ -977,11 +1006,12 @@
     `;
   }
 
-  // ---------- Render SVG Diagram (Uniform 4-Zone Cards + Clean Minimalist Tooltip Pins + Focus Dimming) ----------
+  // ---------- Render SVG Diagram (AlfaBroker in KR + Direct to Client KR Account + ESB Transit + Optional ООО «Мост» in RF + Color-Coded Jurisdictions) ----------
   function renderSvgHtml(scheme, variant, nodes, calc, idPrefix) {
     const p = idPrefix || 'sc';
     const eff = getEffective(scheme);
     const isOut = ui.direction === 'out';
+    const isWithMost = ui.mostMode === 'with';
     const isNeo = store.style === 'neo';
     const sh = (SVG_SHADOWS[store.palette] || SVG_SHADOWS.ceramic)[store.theme] || SVG_SHADOWS.ceramic.light;
     const nodeFilter = isNeo ? `filter="url(#${p}_neoOut)"` : `filter="url(#${p}_softCard)"`;
@@ -1000,8 +1030,16 @@
     };
     const rArrow = isOut ? ' ← ' : ' → ';
 
+    // Dynamic vertical position of Client RF: centered cleanly when Broker-only, top when ООО «Мост» is shown below
+    const cY = isWithMost ? 54 : 112;
+    const cH = isWithMost ? 122 : 128;
+    const m1Path = isWithMost
+      ? 'M 272 114 C 330 114, 354 152, 404 152'
+      : 'M 272 174 C 330 174, 354 164, 404 164';
+    const m1PinY = isWithMost ? 132 : 168;
+
     return `
-      <svg id="${p === 'sc' ? 'schemeSvg' : p + 'Svg'}" class="flow-svg ${hasFocus ? 'has-focus' : ''}" viewBox="0 0 1240 500" xmlns="http://www.w3.org/2000/svg">
+      <svg id="${p === 'sc' ? 'schemeSvg' : p + 'Svg'}" class="flow-svg ${hasFocus ? 'has-focus' : ''}" viewBox="0 0 1240 492" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <filter id="${p}_neoOut" x="-15%" y="-15%" width="130%" height="130%">
             <feDropShadow dx="5" dy="5" stdDeviation="4.8" flood-color="${sh.dk}" flood-opacity="0.86" />
@@ -1022,147 +1060,169 @@
         </defs>
 
         <!-- Clickable background to clear node focus -->
-        <rect class="svg-bg-clear" x="0" y="0" width="1240" height="500" fill="transparent" />
+        <rect class="svg-bg-clear" x="0" y="0" width="1240" height="492" fill="transparent" />
 
-        <!-- Jurisdiction Zones (2x breathing room below jurisdiction headers) -->
-        <rect class="svg-bg-clear" x="14" y="14" width="726" height="472" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--border)'}" stroke-dasharray="5 5" />
-        <text x="32" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="686">${esc(cleanText(scheme.leftZone))}</text>
+        <!-- Color-Coded Jurisdiction Contours (2x breathing room below headers) -->
+        <!-- Left Contour: RF (Warm Amber Header & Accent) -->
+        <rect class="svg-bg-clear" x="14" y="14" width="690" height="464" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--amber-border)'}" stroke-dasharray="5 5" />
+        <rect x="30" y="27" width="4" height="14" rx="2" fill="var(--amber)" />
+        <text x="41" y="38" fill="var(--amber)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="646">${esc(cleanText(scheme.leftZone))}</text>
 
-        <rect class="svg-bg-clear" x="756" y="14" width="470" height="472" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--border)'}" stroke-dasharray="5 5" />
-        <text x="774" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="432">${esc(cleanText(scheme.rightZone))}</text>
+        <!-- Right Contour: Kyrgyzstan / Target Jurisdiction (Primary/Nephrite Header & Accent) -->
+        <rect class="svg-bg-clear" x="724" y="14" width="502" height="464" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--primary-border)'}" stroke-dasharray="5 5" />
+        <rect x="740" y="27" width="4" height="14" rx="2" fill="var(--primary)" />
+        <text x="751" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="458">${esc(cleanText(scheme.rightZone))}</text>
 
-        <!-- Diagram Content shifted +14px down so gap below Jurisdiction Headers is 2x (28px instead of 14px) -->
+        <!-- Diagram Content shifted +14px down (2x gap below headers) -->
         <g transform="translate(0, 14)">
+
         <!-- LAYER 1: DOCUMENTS / CONTRACTS -->
         <g data-flow-layer="contract" style="opacity:${ui.layers.contract ? '1' : '0.07'}">
-          <g class="${lnkCls(['partner', 'target_bank'])}">
-            <path id="path-unconf-1" class="flow-path ${isHyp ? 'unconfirmed' : 'contract'}" d="M 581 102 C 581 62, 720 44, 886 64" ${isHyp ? `marker-end="url(#${p}_arrowRose)"` : `marker-end="url(#${p}_arrowViolet)"`} />
+          <g class="${lnkCls(['partner', 'client_kr'])}">
+            <path id="path-unconf-1" class="flow-path ${isHyp ? 'unconfirmed' : 'contract'}" d="M 546 100 C 546 58, 690 42, 836 66" ${isHyp ? `marker-end="url(#${p}_arrowRose)"` : `marker-end="url(#${p}_arrowViolet)"`} />
             ${renderFlowPin({
-              x: 690, y: 58, w: isHyp ? 74 : 56, h: 22,
+              x: 682, y: 56, w: isHyp ? 74 : 58, h: 22,
               kind: isHyp ? 'warn' : 'contract',
               shortLabel: isHyp ? 'Гипотеза' : 'Договор',
               title: isHyp ? 'Гипотеза: договорной контур не подтверждён' : 'Договорной контур / корсчёт',
               sub: isHyp ? 'Требуется подтверждение прямых рельсов и условий с банками.' : eff.legalBasis,
-              route: `${nodes.partner.title} ↔ ${nodes.target_bank.title}`,
+              route: `${nodes.partner.title} ↔ ${nodes.client_kr.title}`,
               pillFilter, isFull, fullW: 214, fullH: 26
             })}
           </g>
         </g>
 
-        <!-- LAYER 2: KYC & API (Clean compact pins -> rich design-system tooltip on hover) -->
+        <!-- LAYER 2: KYC & API -->
         <g data-flow-layer="api" style="opacity:${ui.layers.api ? '1' : '0.07'}">
-          <g class="${lnkCls(['client_rf', 'platform'])}">
-            <path id="path-api-1" class="flow-path api" d="M 140 176 L 140 288" marker-end="url(#${p}_arrowBlue)" />
-            ${renderFlowPin({
-              x: 140, y: 232, w: 68, h: 22,
-              kind: 'kycapi',
-              shortLabel: 'KYC · API',
-              title: 'Заявка + KYC (ФИО РФ = счёт)',
-              sub: 'Идентификация отправителя и проверка совпадения ФИО с владельцем счёта.',
-              route: `${nodes.client_rf.title} → ${nodes.platform.title}`,
-              isFull, fullW: 216, fullH: 26
-            })}
-          </g>
+          ${isWithMost ? `
+            <!-- ООО «Мост» (RF) KYC + API connections -->
+            <g class="${lnkCls(['client_rf', 'most_node'])}">
+              <path id="path-api-1" class="flow-path api" d="M 150 176 L 150 272" marker-end="url(#${p}_arrowBlue)" />
+              ${renderFlowPin({
+                x: 150, y: 224, w: 68, h: 22,
+                kind: 'kycapi',
+                shortLabel: 'KYC · API',
+                title: 'Заявка + KYC через ООО «Мост»',
+                sub: 'Идентификация отправителя и проверка совпадения ФИО с владельцем счёта в КР.',
+                route: `${nodes.client_rf.title} → ${nodes.most_node.title}`,
+                isFull, fullW: 210, fullH: 26
+              })}
+            </g>
 
-          <g class="${lnkCls(['platform', 'partner'])}">
-            <path id="path-api-2" class="flow-path api" d="M 258 334 C 334 334, 370 230, 442 220" marker-end="url(#${p}_arrowBlue)" />
-            ${renderFlowPin({
-              x: 352, y: 274, w: 46, h: 20,
-              kind: 'api',
-              shortLabel: 'API',
-              title: 'API-ордер + KYC-пакет',
-              sub: 'Передача платёжного поручения, реквизитов получателя и данных KYC.',
-              route: `${nodes.platform.title} → ${nodes.partner.title}`,
-              isFull, fullW: 168, fullH: 24
-            })}
-          </g>
+            <g class="${lnkCls(['most_node', 'partner'])}">
+              <path id="path-api-2" class="flow-path api" d="M 272 316 C 330 316, 356 220, 404 214" marker-end="url(#${p}_arrowBlue)" />
+              ${renderFlowPin({
+                x: 340, y: 266, w: 46, h: 20,
+                kind: 'api',
+                shortLabel: 'API',
+                title: 'API-ордер + KYC-пакет',
+                sub: 'Передача платёжного поручения и реквизитов личного счёта в КР.',
+                route: `${nodes.most_node.title} → ${nodes.partner.title}`,
+                isFull, fullW: 162, fullH: 24
+              })}
+            </g>
 
-          <g class="${lnkCls(['partner', 'platform'])}">
-            <path id="path-api-3" class="flow-path api" d="M 446 254 C 386 300, 344 370, 262 370" marker-end="url(#${p}_arrowBlue)" />
-            ${renderFlowPin({
-              x: 352, y: 344, w: 46, h: 20,
-              kind: 'api',
-              shortLabel: 'WH',
-              title: 'Webhook: статус и реестр',
-              sub: 'Асинхронное уведомление о статусе платежа, холдах 115-ФЗ и сверке реестра.',
-              route: `${nodes.partner.title} → ${nodes.platform.title}`,
-              isFull, fullW: 168, fullH: 24
-            })}
-          </g>
+            <g class="${lnkCls(['alfabroker', 'most_node'])}">
+              <path id="path-api-4" class="flow-path api" d="M 1020 406 L 1020 432 Q 1020 440, 1008 440 L 170 440 Q 150 440, 150 420 L 150 402" marker-end="url(#${p}_arrowBlue)" />
+              ${renderFlowPin({
+                x: 590, y: 440, w: 62, h: 20,
+                kind: 'api',
+                shortLabel: 'API · ✓',
+                title: 'Статус зачисления и сверка (API)',
+                sub: 'ОсОО «АльфаБрокер» подтверждает транзитное зачисление и синхронизирует реестр с ООО «Мост».',
+                route: `${nodes.alfabroker.title} → ${nodes.most_node.title}`,
+                isFull, fullW: 246, fullH: 24
+              })}
+            </g>
+          ` : `
+            <!-- Direct Broker mode: KYC + API directly between Client RF / Partner and ОсОО «АльфаБрокер» (KR) -->
+            <g class="${lnkCls(['client_rf', 'alfabroker'])}">
+              <path id="path-api-direct" class="flow-path api" d="M 150 240 L 150 422 Q 150 438, 170 438 L 1002 438 Q 1020 438, 1020 420 L 1020 406" marker-end="url(#${p}_arrowBlue)" />
+              ${renderFlowPin({
+                x: 420, y: 438, w: 68, h: 22,
+                kind: 'kycapi',
+                shortLabel: 'KYC · API',
+                title: 'Заявка + KYC напрямую в Брокер (КР)',
+                sub: 'Клиент проходит онбординг и сверку ФИО (РФ = счёт в КР) в ОсОО «АльфаБрокер».',
+                route: `${nodes.client_rf.title} → ${nodes.alfabroker.title}`,
+                isFull, fullW: 226, fullH: 26
+              })}
+            </g>
 
-          <g class="${lnkCls(['dest_account', 'platform'])}">
-            <path id="path-api-4" class="flow-path api" d="M 1048 416 L 1048 438 Q 1048 446, 1036 446 L 160 446 Q 140 446, 140 426 L 140 416" marker-end="url(#${p}_arrowBlue)" />
-            ${renderFlowPin({
-              x: 635, y: 446, w: 62, h: 20,
-              kind: 'api',
-              shortLabel: 'API · ✓',
-              title: 'Подтверждение статуса и сверка (API)',
-              sub: 'Финальное подтверждение зачисления на счёт клиента и закрытие ордера.',
-              route: `${nodes.dest_account.title} → ${nodes.platform.title}`,
-              isFull, fullW: 256, fullH: 24
-            })}
-          </g>
+            <g class="${lnkCls(['partner', 'alfabroker'])}">
+              <path id="path-api-4" class="flow-path api" d="M 684 224 C 756 224, 756 344, 832 344" marker-end="url(#${p}_arrowBlue)" />
+              ${renderFlowPin({
+                x: 758, y: 286, w: 56, h: 20,
+                kind: 'api',
+                shortLabel: 'API · WH',
+                title: 'API-ордер, Webhook и сверка реестра',
+                sub: 'Обмен статусами перевода и реестрами между партнёром РФ и ОсОО «АльфаБрокер».',
+                route: `${nodes.partner.title} ↔ ${nodes.alfabroker.title}`,
+                isFull, fullW: 196, fullH: 24
+              })}
+            </g>
+          `}
         </g>
 
-        <!-- LAYER 3: MONEY / COUNTERPARTY FLOW (Clean minimalist chips -> rich hover tooltip) -->
+        <!-- LAYER 3: MONEY FLOW (Client RF -> RF Partner -> DIRECT to Client KR Account -> TRANSIT to AlfaBroker KR) -->
         <g data-flow-layer="money" style="opacity:${ui.layers.money ? '1' : '0.07'}">
           <g class="${lnkCls(['client_rf', 'partner'])}">
-            <path id="path-money-1" class="flow-path money" d="M 258 112 C 322 112, 366 154, 442 154" ${m1End} />
+            <path id="path-money-1" class="flow-path money" d="${m1Path}" ${m1End} />
             ${renderFlowPin({
-              x: 348, y: 132, w: 54, h: 22,
+              x: 340, y: m1PinY, w: 54, h: 22,
               kind: 'money',
               shortLabel: isOut ? '← RUB' : 'RUB ₽',
               title: cleanText(isOut ? 'Выплата RUB в РФ' : variant.railInTitle),
               sub: cleanText(variant.railInSub),
               route: `${nodes.client_rf.title}${rArrow}${nodes.partner.title}`,
-              pillFilter, isFull, fullW: 172, fullH: 40, fullLine2: cleanText(variant.railInSub)
+              pillFilter, isFull, fullW: 164, fullH: 40, fullLine2: cleanText(variant.railInSub)
             })}
           </g>
 
-          <g class="${lnkCls(['partner', 'target_bank'])}">
-            <path id="path-money-2" class="flow-path money" d="M 716 154 C 782 154, 818 116, 882 116" ${m2End} />
+          <g class="${lnkCls(['partner', 'client_kr'])}">
+            <path id="path-money-2" class="flow-path money" d="M 684 152 C 742 152, 774 120, 832 120" ${m2End} />
             ${renderFlowPin({
-              x: 800, y: 134, w: 76, h: 22,
+              x: 758, y: 136, w: 72, h: 22,
               kind: 'money',
               shortLabel: cleanText(crossText).replace(/\s*\([^)]*\)/, ''),
-              title: cleanText(isOut ? 'Обратный перевод RUB' : variant.railCrossTitle),
-              sub: `${cleanText(variant.railCrossSub)} · ${cleanText(crossText)}`,
-              route: `${nodes.partner.title}${rArrow}${nodes.target_bank.title}`,
-              pillFilter, isFull, fullW: 162, fullH: 40, fullLine2: cleanText(variant.railCrossSub)
+              title: cleanText(isOut ? 'Обратный перевод RUB в РФ' : 'Прямое зачисление на счёт клиента (КР)'),
+              sub: `${cleanText(variant.railCrossSub)} · RUB → RUB без FX-потерь`,
+              route: `${nodes.partner.title}${rArrow}${nodes.client_kr.title}`,
+              pillFilter, isFull, fullW: 170, fullH: 40, fullLine2: cleanText(variant.railCrossSub)
             })}
           </g>
 
-          <g class="${lnkCls(['target_bank', 'dest_account'])}">
-            <path id="path-money-3" class="flow-path money" d="M 1048 184 L 1048 286" ${m3End} />
+          <g class="${lnkCls(['client_kr', 'alfabroker'])}">
+            <path id="path-money-3" class="flow-path money" d="M 1020 186 L 1020 272" ${m3End} />
             ${renderFlowPin({
-              x: 1048, y: 234, w: 58, h: 22,
+              x: 1020, y: 228, w: 78, h: 22,
               kind: 'money',
-              shortLabel: isOut ? 'Возврат' : '0% FX',
-              title: isOut ? 'Списание RUB на обратный возврат' : 'RUB → RUB (без FX-потерь)',
-              sub: isOut ? 'Списание со счёта клиента для возврата в РФ.' : 'Зачисление в рублях напрямую без двойной конвертации.',
-              route: `${nodes.target_bank.title}${rArrow}${nodes.dest_account.title}`,
+              shortLabel: isOut ? '← Вывод' : 'Транзит',
+              title: isOut ? 'Вывод из Брокера на личный счёт в КР' : 'Транзит RUB в ОсОО «АльфаБрокер»',
+              sub: isOut ? 'Списание с брокерского счёта на личный счёт клиента в банке КР.' : 'Согласовано с ESB: деньги попадают на счёт клиента и транзитом зачисляются в Брокер (без FX).',
+              route: `${nodes.client_kr.title}${rArrow}${nodes.alfabroker.title}`,
               pillFilter, isFull, fullW: 196, fullH: 26
             })}
           </g>
         </g>
 
-        <!-- LAYER 4: FEES (Compact Amber Chip + Tooltip) -->
+        <!-- LAYER 4: FEES -->
         <g data-flow-layer="fee" style="opacity:${ui.layers.fee ? '1' : '0.07'}">
           <g class="${lnkCls(['partner'])}">
-            <path id="path-fee-1" class="flow-path fee" d="M 581 248 L 581 304" marker-end="url(#${p}_arrowAmber)" />
+            <path id="path-fee-1" class="flow-path fee" d="M 546 248 L 546 298" marker-end="url(#${p}_arrowAmber)" />
             <g class="flow-pin" data-tip-kind="fee" data-tip-title="Себестоимость маршрута: ${fmt(calc.effectiveCostPct, 2)}%" data-tip-sub="${esc(fmtRub(calc.totalCostDay))}/день · ${esc(fmtRub(calc.totalCostMon))}/мес (${eff.econ.workDays} дн.) · ${esc(fmtRub(calc.totalCostYear))}/год" data-tip-route="Оборот: ${fmt(eff.econ.dailyVolMln)} млн ₽/д · ~${fmt(calc.txDay)} оп./д" ${pillFilter}>
-              <rect class="pin-bg" x="488" y="306" width="186" height="36" rx="18" fill="var(--node-bg)" stroke="var(--amber-border)" stroke-width="1.3" />
-              <text x="581" y="328" text-anchor="middle" fill="var(--amber)" font-size="11.5" font-weight="700" data-max-w="168">${fmt(calc.effectiveCostPct, 2)}% · ${esc(fmtRub(calc.totalCostDay))}/д</text>
+              <rect class="pin-bg" x="453" y="300" width="186" height="36" rx="18" fill="var(--node-bg)" stroke="var(--amber-border)" stroke-width="1.3" />
+              <text x="546" y="322" text-anchor="middle" fill="var(--amber)" font-size="11.5" font-weight="700" data-max-w="168">${fmt(calc.effectiveCostPct, 2)}% · ${esc(fmtRub(calc.totalCostDay))}/д</text>
             </g>
           </g>
         </g>
 
-        <!-- 5 STRICTLY UNIFORM PARTICIPANT CARDS -->
-        ${renderUniformNodeCard(nodes.client_rf, 24, 54, 234, 122, { nodeFilter, accent: 'var(--primary)' })}
-        ${renderUniformNodeCard(nodes.platform, 24, 290, 234, 122, { nodeFilter, accent: 'var(--amber)' })}
-        ${renderUniformNodeCard(nodes.partner, 446, 102, 270, 146, { nodeFilter, accent: 'var(--primary)', extraCls: 'partner-node ' + warnClass })}
-        ${renderUniformNodeCard(nodes.target_bank, 886, 54, 324, 128, { nodeFilter, accent: 'var(--primary)', extraCls: warnClass })}
-        ${renderUniformNodeCard(nodes.dest_account, 886, 290, 324, 126, { nodeFilter, accent: 'var(--primary)' })}
+        <!-- UNIFORM PARTICIPANT CARDS (RF Contour Left | KR Contour Right) -->
+        ${renderUniformNodeCard(nodes.client_rf, 28, cY, 244, cH, { nodeFilter, accent: 'var(--amber)' })}
+        ${isWithMost ? renderUniformNodeCard(nodes.most_node, 28, 276, 244, 122, { nodeFilter, accent: 'var(--amber)' }) : ''}
+        ${renderUniformNodeCard(nodes.partner, 408, 100, 276, 148, { nodeFilter, accent: 'var(--amber)', extraCls: 'partner-node ' + warnClass })}
+        ${renderUniformNodeCard(nodes.client_kr, 836, 54, 368, 132, { nodeFilter, accent: 'var(--primary)', extraCls: warnClass })}
+        ${renderUniformNodeCard(nodes.alfabroker, 836, 276, 368, 130, { nodeFilter, accent: 'var(--primary)' })}
         </g>
       </svg>
     `;
@@ -1247,7 +1307,7 @@
             <span>${esc(eff.jurisdictions.join(' → '))}</span>
             ${eff.isHypothesis ? `<span class="badge violet" style="padding:2px 8px; font-size:10.5px;">${ico('flask', 11)} Гипотеза</span>` : ''}
             ${ui.direction === 'out' ? `<span style="color:var(--amber);">· Обратный вывод</span>` : ''}
-            ${ui.mostMode === 'with' ? `<span style="color:var(--amber);">· С МОСТОМ</span>` : ''}
+            ${ui.mostMode === 'with' ? `<span style="color:var(--amber);">· Мост</span>` : `<span>· Брокер</span>`}
           </div>
           <h1>${esc(eff.title)}</h1>
           <p class="scheme-summary">${esc(eff.summary)}</p>
@@ -1364,10 +1424,10 @@
               <button type="button" class="mini-seg-btn ${ui.direction === 'out' ? 'active-amber' : ''}" data-cdir="out">${ico('arrowUp', 12)} Вывод</button>
             </div>
 
-            <!-- Compact ООО «Мост» Switcher + Type Selector right in the Card -->
-            <div class="mini-seg" id="cardMostSwitch" title="Участие ООО «Мост»">
-              <button type="button" class="mini-seg-btn ${ui.mostMode === 'without' ? 'active' : ''}" data-cmost="without">Без МОСТА</button>
-              <button type="button" class="mini-seg-btn ${ui.mostMode === 'with' ? 'active-amber' : ''}" data-cmost="with">${ico('bridge', 12)} ООО «Мост»</button>
+            <!-- Compact Broker / Most Switcher + Type Selector right in the Card -->
+            <div class="mini-seg" id="cardMostSwitch" title="Режим работы: Брокер или Мост">
+              <button type="button" class="mini-seg-btn ${ui.mostMode === 'without' ? 'active' : ''}" data-cmost="without">Брокер</button>
+              <button type="button" class="mini-seg-btn ${ui.mostMode === 'with' ? 'active-amber' : ''}" data-cmost="with">${ico('bridge', 12)} Мост</button>
             </div>
 
             ${ui.mostMode === 'with' ? `
@@ -1701,8 +1761,8 @@
                 <button class="btn sm" id="btnOpenSchemeQuestions">Опросный лист →</button>
               </div>
               <ul>${scheme.questions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-              <p style="margin-top:10px; font-size:12.5px;"><strong>Без МОСТА:</strong> ${esc(scheme.roleMostWithout)}</p>
-              <p style="margin-top:4px; font-size:12.5px;"><strong>С МОСТОМ:</strong> ${esc(scheme.roleMostWith)}</p>
+              <p style="margin-top:10px; font-size:12.5px;"><strong>Брокер:</strong> ${esc(scheme.roleMostWithout)}</p>
+              <p style="margin-top:4px; font-size:12.5px;"><strong>Мост:</strong> ${esc(scheme.roleMostWith)}</p>
             </div>
           </div>
         </div>
@@ -2184,7 +2244,7 @@
     const btnBrief = document.getElementById('btnCopyAiBrief');
     if (btnBrief) btnBrief.addEventListener('click', () => {
       const feesTxt = eff.feeItems.filter(f => f.enabled).map(f => `- ${f.name}: ${f.value} (${f.type}, ${f.status})`).join('\n');
-      const brief = `Разбери схему ${scheme.code} «${scheme.title}» (${variant.label}):\n- Режим: ${ui.direction === 'out' ? 'Обратный вывод' : 'Ввод'}, ${ui.mostMode === 'with' ? 'С МОСТОМ' : 'Без МОСТА'}\n- Статус: ${eff.actualStatus} / Решение: ${eff.decision}\n- Срок запуска: ${eff.timeline.summary} (блокер: ${eff.timeline.blocker})\n- Оборот: ${eff.econ.dailyVolMln} млн ₽/д, себестоимость ${fmt(calc.effectiveCostPct, 2)}%\nКомиссии:\n${feesTxt}\n\nПроверь юридические/комплаенс риски, реалистичность срока и как снизить ставку до 0,30%.`;
+      const brief = `Разбери схему ${scheme.code} «${scheme.title}» (${variant.label}):\n- Режим: ${ui.direction === 'out' ? 'Обратный вывод' : 'Ввод'}, ${ui.mostMode === 'with' ? 'Мост' : 'Брокер'}\n- Статус: ${eff.actualStatus} / Решение: ${eff.decision}\n- Срок запуска: ${eff.timeline.summary} (блокер: ${eff.timeline.blocker})\n- Оборот: ${eff.econ.dailyVolMln} млн ₽/д, себестоимость ${fmt(calc.effectiveCostPct, 2)}%\nКомиссии:\n${feesTxt}\n\nПроверь юридические/комплаенс риски, реалистичность срока и как снизить ставку до 0,30%.`;
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(brief).catch(() => {});
       ui.briefCopied = true; renderSingleView();
       setTimeout(() => { ui.briefCopied = false; if (store.viewMode === 'single') renderSingleView(); }, 2200);
@@ -2699,7 +2759,9 @@
     document.getElementById('commentsDrawerSub').textContent = `${scheme.code} · ${scheme.shortTitle}`;
 
     const targetSel = document.getElementById('cTargetNode');
-    const opts = ['Вся схема', nodes.client_rf.meta.title, nodes.platform.meta.title, nodes.partner.meta.title, nodes.target_bank.meta.title, nodes.dest_account.meta.title, 'Стрелка: Ввод RUB', 'Стрелка: Трансгран'];
+    const opts = ['Вся схема', nodes.client_rf.title, nodes.partner.title, nodes.client_kr.title, nodes.alfabroker.title]
+      .concat(ui.mostMode === 'with' ? [nodes.most_node.title] : [])
+      .concat(['Стрелка: Ввод RUB', 'Стрелка: РФ → КР', 'Стрелка: Транзит в Брокер']);
     targetSel.innerHTML = opts.map(o => `<option value="${esc(o)}" ${o === preselectTarget ? 'selected' : ''}>Привязка: ${esc(o)}</option>`).join('');
 
     renderCommentsList();
@@ -2830,7 +2892,7 @@
         </div>
 
         <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px; background:#f8fafc; margin-bottom:12px;">
-          <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">Архитектура маршрута (${esc(cleanText(variant.label))} · ${ui.mostMode === 'with' ? 'С МОСТОМ' : 'Без МОСТА'})</div>
+          <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">Архитектура маршрута (${esc(cleanText(variant.label))} · ${ui.mostMode === 'with' ? 'Мост' : 'Брокер'})</div>
           ${svgOut}
         </div>
 
