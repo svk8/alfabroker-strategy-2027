@@ -1366,7 +1366,7 @@
             <span>${esc(eff.jurisdictions.join(' → '))}</span>
             ${eff.isHypothesis ? `<span class="badge violet" style="padding:2px 8px; font-size:10.5px;">${ico('flask', 11)} Гипотеза</span>` : ''}
             ${ui.direction === 'out' ? `<span style="color:var(--amber);">· Обратный вывод</span>` : ''}
-            ${ui.mostMode === 'with' ? `<span style="color:var(--amber);">· Мост</span>` : `<span>· Брокер</span>`}
+            ${ui.mostMode === 'with' ? `<span style="color:var(--amber);">· Мост (${esc(nodes.most_node.type)} · ${esc(nodes.most_node.jurisdiction)})</span>` : `<span>· Брокер</span>`}
           </div>
           <h1>${esc(eff.title)}</h1>
           <p class="scheme-summary">${esc(eff.summary)}</p>
@@ -2441,10 +2441,19 @@
 
     const btnBrief = document.getElementById('btnCopyAiBrief');
     if (btnBrief) btnBrief.addEventListener('click', () => {
+      const mp = getMostPreset(ui.mostPreset);
       const feesTxt = eff.feeItems.filter(f => f.enabled).map(f => `- ${f.name}: ${f.value} (${f.type}, ${f.status})`).join('\n');
-      const brief = `Разбери схему ${scheme.code} «${eff.title}» (${variant.label}):\n- Режим: ${ui.direction === 'out' ? 'Обратный вывод' : 'Ввод'}, ${ui.mostMode === 'with' ? 'Мост' : 'Брокер'}\n- Статус: ${eff.actualStatus} / Решение: ${eff.decision}\n- Срок запуска: ${eff.timeline.summary} (блокер: ${eff.timeline.blocker})\n- Оборот: ${eff.econ.dailyVolMln} млн ₽/д, себестоимость ${fmt(calc.effectiveCostPct, 2)}%\nКомиссии:\n${feesTxt}\n\nПроверь юридические/комплаенс риски, реалистичность срока и как снизить ставку до 0,30%.`;
+      const activeNodes = ui.mostMode === 'with'
+        ? [nodes.client_rf, nodes.most_node, nodes.partner, nodes.client_kr, nodes.alfabroker]
+        : [nodes.client_rf, nodes.partner, nodes.client_kr, nodes.alfabroker];
+      const nodesTxt = activeNodes.map(n => `- ${n.title} [${n.type} · ${n.jurisdiction}]: ${n.routeFunction} (Основание: ${n.legalBasis})`).join('\n');
+      const mostBlock = ui.mostMode === 'with'
+        ? `- Режим Моста: Включён (Мост)\n- Тип Моста: ${nodes.most_node.title} · ${nodes.most_node.jurisdiction} · ${nodes.most_node.type}\n- Функция Моста: ${nodes.most_node.routeFunction}\n- Способ / основание Моста: ${nodes.most_node.method} | ${nodes.most_node.legalBasis}`
+        : `- Режим Моста: Без Моста (прямой режим «Брокер»)\n- Тип Моста (выбранный профиль на будущее): ${mp.label}`;
+      const brief = `Разбери схему ${scheme.code} «${eff.title}» (${cleanText(variant.label)}):\n- Направление: ${ui.direction === 'out' ? 'Обратный вывод (КР → РФ)' : 'Ввод (РФ → КР)'}\n${mostBlock}\n- Юрисдикции: ${eff.jurisdictions.join(' → ')}\n- Статус: ${eff.isHypothesis ? 'Гипотеза' : eff.actualStatus} / Решение: ${eff.decision}\n- Правовое основание маршрута: ${eff.legalBasis}\n- Оборот: ${eff.econ.dailyVolMln} млн ₽/д (ср. чек ${eff.econ.avgTicketK} тыс. ₽, ${eff.econ.workDays} дн.), себестоимость ${fmt(calc.effectiveCostPct, 2)}%\n\nУчастники маршрута:\n${nodesTxt}\n\nКомиссии:\n${feesTxt}\n\nПроверь юридические и комплаенс-риски (115-ФЗ, ЦБ РФ, НБКР) с учётом указанного типа Моста, корректность правовых оснований и как удержать/снизить ставку до 0,30%.`;
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(brief).catch(() => {});
       ui.briefCopied = true; renderSingleView();
+      showSavedToast('Бриф с типом Моста скопирован');
       setTimeout(() => { ui.briefCopied = false; if (store.viewMode === 'single') renderSingleView(); }, 2200);
     });
 
@@ -3107,7 +3116,7 @@
         </div>
 
         <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px; background:#f8fafc; margin-bottom:12px;">
-          <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">Архитектура маршрута (${esc(cleanText(variant.label))} · ${ui.mostMode === 'with' ? 'Мост' : 'Брокер'})</div>
+          <div style="font-size:10.5px; font-weight:700; margin-bottom:4px;">Архитектура маршрута (${esc(cleanText(variant.label))} · ${ui.mostMode === 'with' ? `Мост: ${esc(getMostPreset(ui.mostPreset).label)}` : 'Брокер'})</div>
           ${svgOut}
         </div>
 
