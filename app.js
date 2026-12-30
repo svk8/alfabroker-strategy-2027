@@ -1678,26 +1678,22 @@
 
         <!-- TAB 1: Flexible Economics & Commissions -->
         <div class="tab-panel ${activeTab === 'econ' ? 'active' : ''}" id="tab-econ">
-          <div class="econ-top-row">
-            <div>
-              <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:6px;">Дневной оборот (₽):</div>
+          <div class="econ-top-row" style="align-items:center;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <span style="font-size:12px; font-weight:600; color:var(--text-muted);">Оборот:</span>
               <div class="preset-chips" id="volPresets">
                 ${[10, 30, 50, 100, 200, 350, 500, 1000].map(v => `<button class="chip ${eff.econ.dailyVolMln === v ? 'active' : ''}" data-vol="${v}">${v === 1000 ? '1 млрд ₽' : v + ' млн'}</button>`).join('')}
               </div>
             </div>
 
-            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-              <div class="num-field" style="width:136px; padding:6px 10px;">
-                <label>Оборот (млн ₽/д)</label>
-                <input class="mono" type="number" step="10" min="1" data-ek="dailyVolMln" value="${eff.econ.dailyVolMln}" />
-              </div>
-              <div class="num-field" style="width:142px; padding:6px 10px;">
-                <label>Ср. чек (тыс. ₽)</label>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <label class="inline-num-field">
+                <span>Ср. чек (тыс. ₽):</span>
                 <input class="mono" type="number" step="25" min="10" data-ek="avgTicketK" value="${eff.econ.avgTicketK}" />
-              </div>
-              <div class="segmented" id="daysSwitcher">
-                <button class="seg-btn ${eff.econ.workDays === 22 ? 'active' : ''}" data-days="22">22 дня</button>
-                <button class="seg-btn ${eff.econ.workDays === 30 ? 'active' : ''}" data-days="30">30 дней</button>
+              </label>
+              <div class="mini-seg" id="daysSwitcher">
+                <button type="button" class="mini-seg-btn ${eff.econ.workDays === 22 ? 'active' : ''}" data-days="22">22 дня</button>
+                <button type="button" class="mini-seg-btn ${eff.econ.workDays === 30 ? 'active' : ''}" data-days="30">30 дней</button>
               </div>
             </div>
           </div>
@@ -2364,7 +2360,7 @@
     document.querySelectorAll('#volPresets .chip').forEach(c => c.addEventListener('click', () => {
       ov.econ.dailyVolMln = Number(c.dataset.vol); saveStore(); renderSingleView();
     }));
-    document.querySelectorAll('#daysSwitcher .seg-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#daysSwitcher [data-days]').forEach(b => b.addEventListener('click', () => {
       ov.econ.workDays = Number(b.dataset.days); saveStore(); renderSingleView();
     }));
     document.querySelectorAll('input[data-ek]').forEach(inp => inp.addEventListener('change', () => {
