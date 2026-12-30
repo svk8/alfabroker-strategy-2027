@@ -608,37 +608,32 @@ html, body {
 /* Design-System Floating Flow Tooltip */
 .flow-tooltip {
   position: absolute;
-  z-index: 45;
+  z-index: 80;
   pointer-events: none;
-  min-width: 210px;
-  max-width: 280px;
-  padding: 11px 13px;
-  border-radius: 13px;
+  min-width: 220px;
+  max-width: 290px;
+  padding: 12px 14px;
+  border-radius: 14px;
   background: var(--surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 12px 28px var(--sh-drop);
-  opacity: 0;
-  transform: translate(-50%, calc(-100% - 12px)) scale(0.96);
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 0 14px 32px var(--sh-drop);
+  display: none;
+  transform: translate(-50%, calc(-100% - 12px));
 }
 .flow-tooltip.visible {
-  opacity: 1;
-  transform: translate(-50%, calc(-100% - 12px)) scale(1);
+  display: block;
 }
 .flow-tooltip.flip-below {
-  transform: translate(-50%, 14px) scale(0.96);
-}
-.flow-tooltip.flip-below.visible {
-  transform: translate(-50%, 14px) scale(1);
+  transform: translate(-50%, 14px);
 }
 [data-style="neo"] .flow-tooltip {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  box-shadow: 7px 7px 16px var(--sh-dark), -5px -5px 12px var(--sh-light);
+  background: var(--surface);
+  border: 1.5px solid var(--primary-border);
+  box-shadow: 8px 8px 20px var(--sh-dark), -5px -5px 14px var(--sh-light);
 }
 [data-style="satin"] .flow-tooltip {
-  background: var(--surface-grad);
-  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
   box-shadow: 0 14px 30px var(--sh-drop), inset 0 1px 0 var(--gloss);
 }
 .ft-kicker {
