@@ -893,8 +893,6 @@
     return `
       <g class="node-group ${extraCls}" data-node="${node.id}" ${o.nodeFilter || ''}>
         <rect class="node-rect" x="${x}" y="${y}" width="${w}" height="${h}" rx="16" />
-        <rect class="node-shimmer-glow" x="${x}" y="${y}" width="${w}" height="${h}" rx="16" pathLength="100" />
-        <rect class="node-shimmer-core" x="${x}" y="${y}" width="${w}" height="${h}" rx="16" pathLength="100" />
         <!-- Row 1: (Icon) TYPE · JURISDICTION -->
         ${svgIco(node.icon, x + 14, y + 12, accent, 13)}
         <text x="${x + 33}" y="${y + 23}" fill="${accent}" font-size="10.5" font-weight="700" letter-spacing="0.04em" data-max-w="${w - 46}">${esc(typeJur)}</text>
