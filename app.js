@@ -167,31 +167,63 @@
     };
   }
 
+  const WN_PREFIX = 'ALFA_STRAT_2027::';
+
   function loadStore() {
+    let raw = null;
     try {
-      let raw = localStorage.getItem(STORAGE_KEY);
+      raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         for (const k of LEGACY_KEYS) {
           raw = localStorage.getItem(k);
           if (raw) break;
         }
       }
-      if (raw) {
+    } catch (_) {}
+    if (!raw) {
+      try { raw = sessionStorage.getItem(STORAGE_KEY); } catch (_) {}
+    }
+    if (!raw && typeof window.name === 'string' && window.name.startsWith(WN_PREFIX)) {
+      raw = window.name.slice(WN_PREFIX.length);
+    }
+    if (raw) {
+      try {
         const parsed = JSON.parse(raw);
         const merged = Object.assign(defaultStore(), parsed);
         if (!DESIGN_STYLES.some(s => s.id === merged.style)) merged.style = 'neo';
-        if (!DESIGN_PALETTES.some(p => p.id === merged.palette)) merged.palette = 'ice';
+        if (!DESIGN_PALETTES.some(p => p.id === merged.palette)) merged.palette = 'ceramic';
         if (!DESIGN_FONTS.some(f => f.id === merged.font)) merged.font = 'soft';
         return merged;
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
     return defaultStore();
   }
 
   let store = loadStore();
 
   function saveStore() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+    const serialized = JSON.stringify(store);
+    try { localStorage.setItem(STORAGE_KEY, serialized); } catch (_) {}
+    try { sessionStorage.setItem(STORAGE_KEY, serialized); } catch (_) {}
+    try { window.name = WN_PREFIX + serialized; } catch (_) {}
+  }
+
+  function showSavedToast(msg) {
+    let el = document.getElementById('saveToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'saveToast';
+      el.style.cssText = 'position:fixed; bottom:22px; right:24px; z-index:200; padding:9px 15px; border-radius:11px; background:var(--primary); color:var(--primary-fg); font-size:12.5px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.18); opacity:0; transform:translateY(8px); transition:all 0.18s ease; pointer-events:none;';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg || 'Изменения сохранены';
+    el.style.opacity = '1';
+    el.style.transform = 'translateY(0)';
+    clearTimeout(window.__saveToastTimer);
+    window.__saveToastTimer = setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(8px)';
+    }, 2000);
   }
 
   function cleanExpiredHides() {
@@ -1924,8 +1956,7 @@
       };
     };
 
-    const btnSaveEd = document.getElementById('btnSaveSchemeEdits');
-    if (btnSaveEd) btnSaveEd.addEventListener('click', () => {
+    const applySaveSchemeEdits = () => {
       const eObj = collectSchemeEdits();
       ov.title = eObj.title;
       ov.shortTitle = eObj.shortTitle;
@@ -1940,15 +1971,25 @@
       }
       ui.schemeEditOpen = false;
       ui.activeTab = 'autoq';
-      saveStore(); renderAll();
+      saveStore();
+      renderAll();
+      showSavedToast(`Сохранено: ${eObj.shortTitle}`);
+    };
+
+    const btnSaveEd = document.getElementById('btnSaveSchemeEdits');
+    if (btnSaveEd) btnSaveEd.addEventListener('click', applySaveSchemeEdits);
+    const edTitleInp = document.getElementById('edTitle');
+    if (edTitleInp) edTitleInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); applySaveSchemeEdits(); }
     });
 
     const btnCreateEd = document.getElementById('btnCreateSchemeFromEdits');
     if (btnCreateEd) btnCreateEd.addEventListener('click', () => {
       const eObj = collectSchemeEdits();
-      createNewSchemeFromEdits(scheme, eff, eObj, null);
+      const created = createNewSchemeFromEdits(scheme, eff, eObj, null);
       ui.activeTab = 'autoq';
       renderAll();
+      showSavedToast(`Создана новая схема: ${created.code}`);
     });
 
     const btnCardAutoQ = document.getElementById('btnCardAutoQ');
@@ -2243,7 +2284,7 @@
     const btnBrief = document.getElementById('btnCopyAiBrief');
     if (btnBrief) btnBrief.addEventListener('click', () => {
       const feesTxt = eff.feeItems.filter(f => f.enabled).map(f => `- ${f.name}: ${f.value} (${f.type}, ${f.status})`).join('\n');
-      const brief = `Разбери схему ${scheme.code} «${scheme.title}» (${variant.label}):\n- Режим: ${ui.direction === 'out' ? 'Обратный вывод' : 'Ввод'}, ${ui.mostMode === 'with' ? 'Мост' : 'Брокер'}\n- Статус: ${eff.actualStatus} / Решение: ${eff.decision}\n- Срок запуска: ${eff.timeline.summary} (блокер: ${eff.timeline.blocker})\n- Оборот: ${eff.econ.dailyVolMln} млн ₽/д, себестоимость ${fmt(calc.effectiveCostPct, 2)}%\nКомиссии:\n${feesTxt}\n\nПроверь юридические/комплаенс риски, реалистичность срока и как снизить ставку до 0,30%.`;
+      const brief = `Разбери схему ${scheme.code} «${eff.title}» (${variant.label}):\n- Режим: ${ui.direction === 'out' ? 'Обратный вывод' : 'Ввод'}, ${ui.mostMode === 'with' ? 'Мост' : 'Брокер'}\n- Статус: ${eff.actualStatus} / Решение: ${eff.decision}\n- Срок запуска: ${eff.timeline.summary} (блокер: ${eff.timeline.blocker})\n- Оборот: ${eff.econ.dailyVolMln} млн ₽/д, себестоимость ${fmt(calc.effectiveCostPct, 2)}%\nКомиссии:\n${feesTxt}\n\nПроверь юридические/комплаенс риски, реалистичность срока и как снизить ставку до 0,30%.`;
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(brief).catch(() => {});
       ui.briefCopied = true; renderSingleView();
       setTimeout(() => { ui.briefCopied = false; if (store.viewMode === 'single') renderSingleView(); }, 2200);
@@ -2294,7 +2335,7 @@
   function renderSettingsDrawer() {
     const scheme = getScheme(store.activeSchemeId);
     const eff = getEffective(scheme);
-    document.getElementById('settingsDrawerSub').textContent = `${scheme.code} · ${scheme.shortTitle}`;
+    document.getElementById('settingsDrawerSub').textContent = `${scheme.code} · ${eff.shortTitle}`;
 
     const body = document.getElementById('settingsDrawerBody');
     body.innerHTML = `
@@ -2518,20 +2559,28 @@
         ui.nodeEditMode = false;
         openNodeDrawer(node);
       });
-      document.getElementById('btnSaveNodeCurrent').addEventListener('click', () => {
+      const saveNodeNow = () => {
         const ov = getOv(scheme.id);
         if (!ov.nodeOverrides) ov.nodeOverrides = {};
-        ov.nodeOverrides[node.id] = collectPatch();
+        const patch = collectPatch();
+        ov.nodeOverrides[node.id] = patch;
         ui.nodeEditMode = false;
         saveStore();
         closeDrawers();
         renderAll();
+        showSavedToast(`Узел сохранён: ${patch.title}`);
+      };
+      document.getElementById('btnSaveNodeCurrent').addEventListener('click', saveNodeNow);
+      const neTitleInp = document.getElementById('neTitle');
+      if (neTitleInp) neTitleInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); saveNodeNow(); }
       });
       document.getElementById('btnCreateSchemeFromNode').addEventListener('click', () => {
         const patch = collectPatch();
-        createNewSchemeFromEdits(scheme, eff, null, { nodeId: node.id, patch });
+        const created = createNewSchemeFromEdits(scheme, eff, null, { nodeId: node.id, patch });
         closeDrawers();
         renderAll();
+        showSavedToast(`Создана новая схема: ${created.code}`);
       });
     } else {
       body.innerHTML = `
@@ -2717,8 +2766,9 @@
 
     const dq = (document.getElementById('drawerSearch').value || '').toLowerCase();
     const listHtml = getAllSchemes().filter(s => {
+      const se = getEffective(s);
       if (!store.showHidden && isHidden(s.id)) return false;
-      if (dq && !(s.code + ' ' + s.title + ' ' + s.jurisdictions.join(' ')).toLowerCase().includes(dq)) return false;
+      if (dq && !(s.code + ' ' + se.title + ' ' + se.jurisdictions.join(' ')).toLowerCase().includes(dq)) return false;
       return true;
     }).map(s => {
       const eff = getEffective(s);
@@ -2728,7 +2778,7 @@
       return `
         <div class="drawer-item ${s.id === store.activeSchemeId ? 'active' : ''}" data-pick="${s.id}" style="${hid ? 'opacity:0.65; border-style:dashed;' : ''}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <strong style="font-size:13px; color:var(--heading);">${esc(s.code)} · ${esc(s.shortTitle)}</strong>
+            <strong style="font-size:13px; color:var(--heading);">${esc(s.code)} · ${esc(eff.shortTitle)}</strong>
             <span class="badge mono" style="font-size:11px;">${fmt(calc.effectiveCostPct, 2)}%</span>
           </div>
           <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px; display:flex; justify-content:space-between;">
@@ -2751,7 +2801,7 @@
     const variant = scheme.variants[ui.variantIdx] || scheme.variants[0];
     const calc = calcEcon(eff.econ, eff.feeItems);
     const nodes = buildNodes(scheme, variant, eff, calc);
-    document.getElementById('commentsDrawerSub').textContent = `${scheme.code} · ${scheme.shortTitle}`;
+    document.getElementById('commentsDrawerSub').textContent = `${scheme.code} · ${eff.shortTitle}`;
 
     const targetSel = document.getElementById('cTargetNode');
     const opts = ['Вся схема', nodes.client_rf.title, nodes.partner.title, nodes.client_kr.title, nodes.alfabroker.title]
@@ -2822,7 +2872,8 @@
   function openHideModal(schemeId) {
     ui.hideTargetId = schemeId;
     const s = getScheme(schemeId);
-    document.getElementById('hideModalSub').textContent = `Схема «${s.code} · ${s.title}» исчезнет из основного списка, но сохранит все комментарии, комиссии, сроки и статусы в разделе «Скрытые».`;
+    const se = getEffective(s);
+    document.getElementById('hideModalSub').textContent = `Схема «${s.code} · ${se.title}» исчезнет из основного списка, но сохранит все комментарии, комиссии, сроки и статусы в разделе «Скрытые».`;
     document.getElementById('hideReason').value = '';
     document.getElementById('hideModal').classList.add('open');
   }
@@ -2853,8 +2904,8 @@
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:12px;">
           <div>
             <div style="font-size:10px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#2c4a61;">Executive One-Pager · Стратегическая архитектура 2027 · ${esc(scheme.code)}</div>
-            <div style="font-size:18px; font-weight:700; margin-top:2px;">${esc(scheme.title)} — ${esc(cleanText(variant.label))}</div>
-            <div style="font-size:11.5px; color:#475569; margin-top:3px;">${esc(scheme.summary)}</div>
+            <div style="font-size:18px; font-weight:700; margin-top:2px;">${esc(eff.title)} — ${esc(cleanText(variant.label))}</div>
+            <div style="font-size:11.5px; color:#475569; margin-top:3px;">${esc(eff.summary)}</div>
           </div>
           <div style="text-align:right; font-size:10.5px; color:#475569; white-space:nowrap;">
             <div style="font-weight:700; color:#0f172a;">Партнёрская версия</div>
@@ -3431,7 +3482,7 @@
 
     const ctxTitle = ctx === 'paygine'
       ? 'Paygine · Полный опросный лист (62 вопроса)'
-      : `${targetScheme.code} · ${targetScheme.title}`;
+      : `${targetScheme.code} · ${getEffective(targetScheme).title}`;
 
     const el = document.getElementById('viewQuestions');
     el.innerHTML = `
@@ -3456,7 +3507,7 @@
             <label style="font-size:12px; font-weight:700; color:var(--text-soft); text-transform:uppercase;">Объект опроса:</label>
             <select id="qContextSelect" class="fee-select" style="width:auto; min-width:290px; padding:7px 11px; font-weight:600;">
               <option value="paygine" ${ctx === 'paygine' ? 'selected' : ''}>Paygine — эталонный опросный лист (62 вопроса)</option>
-              ${allSchemes.map(s => `<option value="${s.id}" ${ctx === s.id ? 'selected' : ''}>${esc(s.code)} · ${esc(s.shortTitle)} (портированный лист)</option>`).join('')}
+              ${allSchemes.map(s => `<option value="${s.id}" ${ctx === s.id ? 'selected' : ''}>${esc(s.code)} · ${esc(getEffective(s).shortTitle)} (портированный лист)</option>`).join('')}
             </select>
             ${ctx !== 'paygine' ? `
               <label style="font-size:12.5px; color:var(--text-muted); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
@@ -3632,9 +3683,10 @@
     const todayIso = new Date().toISOString().slice(0, 10);
     const flat = [];
     allSchemes.forEach(s => {
+      const se = getEffective(s);
       (store.comments[s.id] || []).forEach(c => {
         if (c.hidden) return;
-        flat.push(Object.assign({}, c, { schemeId: s.id, schemeCode: s.code, schemeShort: s.shortTitle, schemeTitle: s.title }));
+        flat.push(Object.assign({}, c, { schemeId: s.id, schemeCode: s.code, schemeShort: se.shortTitle, schemeTitle: se.title }));
       });
     });
 
@@ -3790,7 +3842,7 @@
         <div class="cmp-pick-grid">
           ${all.map(s => {
             const on = store.compareIds.includes(s.id);
-            return `<button class="chip ${on ? 'active' : ''}" data-cmptog="${esc(s.id)}">${esc(s.code)} · ${esc(s.shortTitle)}</button>`;
+            return `<button class="chip ${on ? 'active' : ''}" data-cmptog="${esc(s.id)}">${esc(s.code)} · ${esc(getEffective(s).shortTitle)}</button>`;
           }).join('')}
         </div>
       </div>
@@ -3813,7 +3865,7 @@
             <thead>
               <tr>
                 <th>Параметр</th>
-                ${rows.map(r => `<th><button class="btn sm ghost" style="padding:0; font-weight:700; color:var(--heading);" data-cmpopen="${esc(r.scheme.id)}">${esc(r.code)} · ${esc(r.scheme.shortTitle)} →</button></th>`).join('')}
+                ${rows.map(r => `<th><button class="btn sm ghost" style="padding:0; font-weight:700; color:var(--heading);" data-cmpopen="${esc(r.scheme.id)}">${esc(r.code)} · ${esc(r.eff.shortTitle)} →</button></th>`).join('')}
               </tr>
             </thead>
             <tbody>
