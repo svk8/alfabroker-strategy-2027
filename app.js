@@ -1539,8 +1539,11 @@
         <div class="card-body">
           ${ui.focusedNode && nodes[ui.focusedNode] ? `
             <div class="focus-banner">
-              <span>Фокус на узле: <strong>${esc(nodes[ui.focusedNode].title)}</strong> (${esc(nodes[ui.focusedNode].type)} · ${esc(nodes[ui.focusedNode].jurisdiction)}) — остальные узлы приглушены</span>
-              <button class="btn sm" id="btnClearFocus">Показать все узлы</button>
+              <span>Фокус: <strong>${esc(nodes[ui.focusedNode].title)}</strong> (${esc(nodes[ui.focusedNode].type)} · ${esc(nodes[ui.focusedNode].jurisdiction)}) · <span style="color:var(--text-muted);">нажмите ещё раз на узел, чтобы открыть карточку</span></span>
+              <div style="display:flex; gap:6px; flex-shrink:0;">
+                <button class="btn sm primary" id="btnOpenFocusedNode">${ico('edit', 12)} Карточка</button>
+                <button class="btn sm" id="btnClearFocus">Снять фокус</button>
+              </div>
             </div>
           ` : ''}
           <div class="svg-stage ${eff.isHypothesis ? 'is-hypothesis' : ''}" id="schemeSvgStage">
@@ -2292,15 +2295,30 @@
       renderSingleView();
     }));
 
-    // Node Click: Focus Dimming + Open Editable Node Inspector
+    // Node Click: 1st click focuses & dims others; 2nd click on the focused node opens the side drawer
     document.querySelectorAll('#schemeSvg .node-group').forEach(g => g.addEventListener('click', (e) => {
       e.stopPropagation();
-      ui.selectedNode = g.dataset.node;
-      ui.focusedNode = g.dataset.node;
-      ui.nodeEditMode = false;
-      renderSingleView();
-      openNodeDrawer(nodes[ui.selectedNode] || nodes.partner);
+      const nid = g.dataset.node;
+      if (ui.focusedNode === nid) {
+        ui.selectedNode = nid;
+        ui.nodeEditMode = false;
+        openNodeDrawer(nodes[nid] || nodes.partner);
+      } else {
+        ui.selectedNode = nid;
+        ui.focusedNode = nid;
+        ui.nodeEditMode = false;
+        renderSingleView();
+      }
     }));
+
+    const btnOpenFoc = document.getElementById('btnOpenFocusedNode');
+    if (btnOpenFoc) btnOpenFoc.addEventListener('click', () => {
+      if (ui.focusedNode && nodes[ui.focusedNode]) {
+        ui.selectedNode = ui.focusedNode;
+        ui.nodeEditMode = false;
+        openNodeDrawer(nodes[ui.focusedNode]);
+      }
+    });
 
     // Background click or "Show all nodes" clears Focus Dimming
     document.querySelectorAll('#schemeSvg .svg-bg-clear').forEach(bg => bg.addEventListener('click', () => {
