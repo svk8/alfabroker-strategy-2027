@@ -496,36 +496,36 @@ html, body {
 [data-style="neo"] .icon-action.is-cmp { background: var(--primary); color: var(--primary-fg); }
 [data-style="neo"] .icon-action.is-hyp { background: var(--violet); color: #fff; }
 
-/* 2-Row Compact KPI Strip (Status · Timeline · Rate) */
+/* 2-Row Plain Typographic KPI Strip (No Pills/Boxes — pure text directly on canvas) */
 .hero-right-col {
-  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
 }
 @media (max-width: 820px) { .hero-right-col { align-items: flex-start; } }
 .kpi-two-row {
-  display: grid; grid-template-columns: repeat(3, minmax(112px, auto)); gap: 8px;
+  display: inline-flex; align-items: center; gap: 18px;
 }
 .kpi-mini {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-  padding: 7px 12px; border-radius: 12px;
-  border: 1px solid var(--border); background: var(--surface);
-  cursor: pointer; transition: all 0.15s ease; text-align: left;
+  padding: 2px 0; border-radius: 0;
+  border: none !important; background: transparent !important; box-shadow: none !important;
+  cursor: pointer; transition: opacity 0.15s ease; text-align: left;
   font-family: var(--font-body);
 }
-.kpi-mini:hover { border-color: var(--primary-border); }
+.kpi-mini:hover { opacity: 0.78; }
+.kpi-mini + .kpi-mini {
+  padding-left: 18px;
+  border-left: 1px solid var(--border) !important;
+}
 .kpi-mini .km-top {
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--text-soft); display: inline-flex; align-items: center; gap: 4px;
 }
 .kpi-mini .km-val {
-  font-size: 12.5px; font-weight: 700; color: var(--heading); white-space: nowrap;
+  font-size: 13.5px; font-weight: 700; color: var(--heading); white-space: nowrap;
 }
 .kpi-mini.accent-green .km-val { color: var(--primary); }
 .kpi-mini.accent-amber .km-val { color: var(--amber); }
 .kpi-mini.accent-violet .km-val { color: var(--violet); }
-[data-style="neo"] .kpi-mini {
-  background: var(--bg); border: none;
-  box-shadow: 4px 4px 8px var(--sh-dark), -4px -4px 8px var(--sh-light);
-}
 .card-icon-bar {
   display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
 }
