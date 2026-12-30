@@ -1001,7 +1001,7 @@
     const rArrow = isOut ? ' ← ' : ' → ';
 
     return `
-      <svg id="${p === 'sc' ? 'schemeSvg' : p + 'Svg'}" class="flow-svg ${hasFocus ? 'has-focus' : ''}" viewBox="0 0 1240 486" xmlns="http://www.w3.org/2000/svg">
+      <svg id="${p === 'sc' ? 'schemeSvg' : p + 'Svg'}" class="flow-svg ${hasFocus ? 'has-focus' : ''}" viewBox="0 0 1240 514" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <filter id="${p}_neoOut" x="-15%" y="-15%" width="130%" height="130%">
             <feDropShadow dx="5" dy="5" stdDeviation="4.8" flood-color="${sh.dk}" flood-opacity="0.86" />
@@ -1022,15 +1022,17 @@
         </defs>
 
         <!-- Clickable background to clear node focus -->
-        <rect class="svg-bg-clear" x="0" y="0" width="1240" height="486" fill="transparent" />
+        <rect class="svg-bg-clear" x="0" y="0" width="1240" height="514" fill="transparent" />
 
-        <!-- Jurisdiction Zones -->
-        <rect class="svg-bg-clear" x="14" y="14" width="726" height="458" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--border)'}" stroke-dasharray="5 5" />
+        <!-- Jurisdiction Zones (3x breathing room below jurisdiction headers) -->
+        <rect class="svg-bg-clear" x="14" y="14" width="726" height="486" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--border)'}" stroke-dasharray="5 5" />
         <text x="32" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="686">${esc(cleanText(scheme.leftZone))}</text>
 
-        <rect class="svg-bg-clear" x="756" y="14" width="470" height="458" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--border)'}" stroke-dasharray="5 5" />
+        <rect class="svg-bg-clear" x="756" y="14" width="470" height="486" rx="18" fill="var(--zone-bg)" stroke="${isHyp ? 'var(--violet-border)' : 'var(--border)'}" stroke-dasharray="5 5" />
         <text x="774" y="38" fill="var(--primary)" font-size="11.5" font-weight="700" letter-spacing="0.04em" data-max-w="432">${esc(cleanText(scheme.rightZone))}</text>
 
+        <!-- Diagram Content shifted +28px down so gap below Jurisdiction Headers is 3x (42px instead of 14px) -->
+        <g transform="translate(0, 28)">
         <!-- LAYER 1: DOCUMENTS / CONTRACTS -->
         <g data-flow-layer="contract" style="opacity:${ui.layers.contract ? '1' : '0.07'}">
           <g class="${lnkCls(['partner', 'target_bank'])}">
@@ -1161,6 +1163,7 @@
         ${renderUniformNodeCard(nodes.partner, 446, 102, 270, 146, { nodeFilter, accent: 'var(--primary)', extraCls: 'partner-node ' + warnClass })}
         ${renderUniformNodeCard(nodes.target_bank, 886, 54, 324, 128, { nodeFilter, accent: 'var(--primary)', extraCls: warnClass })}
         ${renderUniformNodeCard(nodes.dest_account, 886, 290, 324, 126, { nodeFilter, accent: 'var(--primary)' })}
+        </g>
       </svg>
     `;
   }
