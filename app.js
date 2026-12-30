@@ -1946,9 +1946,9 @@
         const pRect = pinEl.getBoundingClientRect();
         let left = (pRect.left - stRect.left) + pRect.width / 2 + stageEl.scrollLeft;
         const top = (pRect.top - stRect.top) + stageEl.scrollTop;
-        const minL = 135, maxL = Math.max(minL, stageEl.scrollWidth - 135);
+        const minL = 155, maxL = Math.max(minL, stageEl.scrollWidth - 155);
         left = Math.max(minL, Math.min(maxL, left));
-        const flip = top < 120;
+        const flip = top < 185;
         tipEl.style.left = `${left}px`;
         tipEl.style.top = `${flip ? (top + pRect.height) : top}px`;
         tipEl.classList.toggle('flip-below', flip);
